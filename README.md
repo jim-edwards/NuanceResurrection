@@ -91,6 +91,11 @@ Audio output uses miniaudio (bundled) which auto-detects PulseAudio or ALSA.
 Video uses X11/GLX with GLEW (bundled source).  ZIP/RAR/7z/ISO/CHD files are mounted
 via FUSE (mount-zip/archivemount) for instant loading without extraction.
 
+`./nuance --record script.txt /path/to/game` writes the controller input you play as a
+`nuance-cli` script (see "Headless runner"), and Print Screen adds a `shot` line at that
+point. Frames are counted in video fields since the game was loaded. A replay runs in emulated
+rather than real time, so it can drift a little from what you saw.
+
 ### Linux keyboard shortcuts
 
 | Key | Function |
@@ -106,6 +111,7 @@ via FUSE (mount-zip/archivemount) for instant loading without extraction.
 | F9 | Pause / Resume emulation |
 | F10 | Single step (execute one cycle on all MPEs) |
 | F11 | Show disassembly of current packet |
+| Print Screen | With `--record`: add a screenshot line to the recording |
 
 The window title bar shows Kc/s (emulated kilocycles per second) and FPS in real time.
 
