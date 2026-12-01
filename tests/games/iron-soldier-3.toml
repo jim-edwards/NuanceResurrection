@@ -1,0 +1,12 @@
+name = "Iron Soldier 3"
+file = "roms/iron soldier 3 (usa).bin"
+known_issue = "Needs MPEG playback (GameCompatibility.txt)"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800
