@@ -1,0 +1,11 @@
+name = "Pac-Man"
+file = "extras/VM Labs - NUON (Digital)/Pac-Man (USA) (Unl).zip"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800

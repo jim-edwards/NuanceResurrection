@@ -1,0 +1,13 @@
+name = "Tempest 3000"
+file = "roms/tempest 3000 (usa, europe).bin"
+script = """
+660 press START   # past "your controller configuration has changed"
+"""
+
+[[shot]]
+name = "boot"
+frame = 600
+
+[[shot]]
+name = "title"
+frame = 1500
