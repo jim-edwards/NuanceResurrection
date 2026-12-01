@@ -1,0 +1,12 @@
+name = "Doom (Aries 3)"
+file = "extras/VM Labs - NUON (Digital)/Doom (Unknown) (Aries 3) (Unl).zip"
+known_issue = "Stays on 'running doom...' for 60 s, though DemoCompatibility.txt says close to perfect"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800

@@ -1,0 +1,11 @@
+name = "Merlin Racing"
+file = "roms/merlin racing (usa, europe) (Track 01).bin"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800

@@ -1,0 +1,12 @@
+name = "Atari & C64 Video Game Music Player"
+file = "extras/VM Labs - NUON (Digital)/Atari & C64 Video Game Music Player (Unknown) (Unl).zip"
+known_issue = "Black screen; not in the compatibility lists yet"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800

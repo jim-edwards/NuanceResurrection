@@ -1,0 +1,11 @@
+name = "Space Invaders XL"
+file = "roms/space invaders xl (usa).bin"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800

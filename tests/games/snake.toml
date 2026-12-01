@@ -1,0 +1,12 @@
+name = "Snake"
+file = "extras/VM Labs - NUON (Digital)/Snake (USA) (Unl).zip"
+known_issue = "Hangs (DemoCompatibility.txt)"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800

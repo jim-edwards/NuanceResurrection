@@ -1,0 +1,11 @@
+name = "SameGame - Colors"
+file = "extras/VM Labs - NUON (Digital)/SameGame - Colors (USA).zip"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800

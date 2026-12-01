@@ -1,0 +1,12 @@
+name = "Freefall 3050 A.D."
+file = "roms/freefall 3050 a.d. (usa, europe).bin"
+known_issue = "Needs MPEG playback (GameCompatibility.txt)"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800
