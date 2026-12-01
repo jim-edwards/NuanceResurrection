@@ -1,0 +1,11 @@
+name = "Ballistic"
+file = "roms/ballistic (usa, europe).bin"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800

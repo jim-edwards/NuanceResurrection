@@ -1,0 +1,11 @@
+name = "Crayon Shin-chan 3 (Jjangguneun Monmallyeo 3)"
+file = "roms/jjangguneun monmallyeo 3 - doraon jjanggu (korea).bin"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800

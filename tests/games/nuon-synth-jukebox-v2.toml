@@ -1,0 +1,12 @@
+name = "NUON Synth Jukebox (v2.0)"
+file = "extras/VM Labs - NUON (Digital)/NUON Synth Jukebox (USA) (v2.0) (Unl).zip"
+known_issue = "The zip holds NUON.CD.2, a name the loader doesn't look for"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800
