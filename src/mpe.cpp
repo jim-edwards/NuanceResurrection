@@ -2229,7 +2229,7 @@ bool MPE::FetchDecodeExecute()
     if(!(excephalten & excepsrc) && (mpectl & MPECTRL_MPEGO))
       TickMediaCallbacks(*this);
 
-    if (pcexec == breakpointAddress)
+    if (breakpointAddress && pcexec == breakpointAddress) // 0: no breakpoint
       StopEmulation(mpeIndex);
 
     if((excephalten & excepsrc))
