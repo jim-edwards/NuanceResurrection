@@ -501,6 +501,8 @@ void NuonEnvironment::ExecuteCycle()
 
   if(pendingCommRequests)
     DoCommBusController();
+
+  loopCycles++;
 }
 
 void NuonEnvironment::OnVideoField()
@@ -677,6 +679,7 @@ void NuonEnvironment::Init()
   kprintUpdated = false;
 
   cycleCounter = 0;
+  loopCycles = 0;
 
   //Initialize the BIOS
   InitBios();
