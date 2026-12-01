@@ -24,6 +24,7 @@ extern NuonEnvironment nuonEnv;
 extern bool bQuit;
 extern bool Load(const char* file);
 extern bool bRun;
+extern void RecordShotMarker();
 
 #include "comm.h"
 
@@ -1033,6 +1034,9 @@ bool NuanceUI_ProcessEvent(void* event)
                 return true;
             case XK_F12:
                 if (g_ImGuiReady) g_ShowSettingsPanel = !g_ShowSettingsPanel;
+                return true;
+            case XK_Print:
+                RecordShotMarker(); // --record: mark a screenshot here
                 return true;
         }
     }

@@ -4,6 +4,7 @@
 #include "basetypes.h"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 #include <GL/glew.h>
@@ -112,10 +113,51 @@ bool OnDisplayResize(uint16 width, uint16 height)
   return false;
 }
 
+// --record FILE: the controller input as a nuance-cli script (see README.md), a line whenever the held
+// buttons change, stamped with the video fields since the game was loaded. Print Screen adds a shot line
+static FILE* recordFile = nullptr;
+static uint64 recordFields = 0;
+static uint16 recordButtons = 0;
+static uint32 recordShots = 0;
+
+static void RecordButtons(const uint16 buttons)
+{
+  static const struct { const char* name; uint16 bits; } names[] = {
+    {"UP", CTRLR_DPAD_UP}, {"DOWN", CTRLR_DPAD_DOWN}, {"LEFT", CTRLR_DPAD_LEFT}, {"RIGHT", CTRLR_DPAD_RIGHT},
+    {"A", CTRLR_BUTTON_A}, {"B", CTRLR_BUTTON_B}, {"START", CTRLR_BUTTON_START}, {"NUON", CTRLR_BUTTON_NUON},
+    {"L", CTRLR_BUTTON_L}, {"R", CTRLR_BUTTON_R},
+    {"C_UP", CTRLR_BUTTON_C_UP}, {"C_DOWN", CTRLR_BUTTON_C_DOWN}, {"C_LEFT", CTRLR_BUTTON_C_LEFT}, {"C_RIGHT", CTRLR_BUTTON_C_RIGHT},
+  };
+  for (const char* cmd : {"release", "hold"})
+  {
+    const uint16 changed = (cmd[0] == 'h') ? (buttons & ~recordButtons) : (recordButtons & ~buttons);
+    if (!changed)
+      continue;
+    fprintf(recordFile, "%llu %s", (unsigned long long)recordFields, cmd);
+    for (const auto& n : names)
+      if (changed & n.bits)
+        fprintf(recordFile, " %s", n.name);
+    fprintf(recordFile, "\n");
+  }
+  fflush(recordFile);
+  recordButtons = buttons;
+}
+
+void RecordShotMarker()
+{
+  if (!recordFile)
+    return;
+  fprintf(recordFile, "%llu shot shot%u\n", (unsigned long long)recordFields, ++recordShots);
+  fflush(recordFile);
+  fprintf(stderr, "recorded shot%u at field %llu\n", recordShots, (unsigned long long)recordFields);
+}
+
 static void ApplyControllerState(const unsigned int controllerIdx, const uint16 buttons)
 {
   if (controller)
     controller[controllerIdx].buttons = SwapBytes(buttons);
+  if (recordFile && controllerIdx == 1 && buttons != recordButtons) // nuance-cli plays controller 1
+    RecordButtons(buttons);
 }
 
 static void Run()
@@ -145,6 +187,9 @@ bool Load(const char* file)
   static bool s_loadedOnce = false;
   if (s_loadedOnce)
     nuonEnv.ResetForReload();
+  if (recordFile && s_loadedOnce)
+    fprintf(recordFile, "# loaded %s: the frames below start again from 0\n", file);
+  recordFields = 0;
 
   // Try loading as NUONROM-DISK/Bles first, then as raw COFF
   bool bSuccess = nuonEnv.mpe[3].LoadNuonRomFile(actualFile.c_str());
@@ -191,11 +236,26 @@ int main(int argc, char* argv[])
   // Initialize OpenGL viewport
   OnDisplayResize(display.clientWidth, display.clientHeight);
 
-  if (argc > 1) {
-    if (Load(argv[1]))
+  const char* game = nullptr;
+  for (int i = 1; i < argc; i++)
+  {
+    if (!strcmp(argv[i], "--record") && i + 1 < argc)
+    {
+      recordFile = fopen(argv[++i], "w");
+      if (!recordFile)
+        fprintf(stderr, "Cannot write %s\n", argv[i]);
+    }
+    else
+      game = argv[i];
+  }
+  if (recordFile)
+    fprintf(recordFile, "# recorded by nuance%s%s: <frame> = video fields since load\n", game ? " from " : "", game ? game : "");
+
+  if (game) {
+    if (Load(game))
       load4firsttime = false;
   } else {
-    printf("Usage: nuance <rom_file>\n");
+    printf("Usage: nuance [--record script.txt] <rom_file>\n");
     printf("  Supported formats: .run, .cd, .nuon, .cof, .iso, .img, .zip, .7z, .chd\n");
   }
 
@@ -289,6 +349,7 @@ int main(int argc, char* argv[])
       NuanceUI_UpdateTitle(acc_kcs, fps);
       OnDisplayPaint(0, 0);
       nuonEnv.trigger_render_video = false;
+      recordFields++;
     }
     else if (!bRun)
     {
