@@ -1,0 +1,11 @@
+name = "KillMinds"
+file = "extras/VM Labs - NUON (Digital)/KillMinds (Unknown) (Unl).zip"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800

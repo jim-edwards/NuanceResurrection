@@ -1,0 +1,11 @@
+name = "Sheshell's Sea Adventure"
+file = "extras/VM Labs - NUON (Digital)/Sheshell's Sea Adventure (Unknown) (Unl).zip"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800

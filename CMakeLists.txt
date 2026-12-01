@@ -450,4 +450,17 @@ if(NUANCE_BUILD_CLI AND NOT WIN32 AND NOT NUANCE_GLES)
         dl
         m
     )
+
+    # ctest: instructiontest.cof on the interpreter, and on the JIT where there is one
+    find_package(Python3 3.11 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        enable_testing()
+        set(NUANCE_TEST_TOOL ${CMAKE_CURRENT_SOURCE_DIR}/tests/nuance_test.py)
+        add_test(NAME instructiontest-interpreter
+                 COMMAND Python3::Interpreter ${NUANCE_TEST_TOOL} instructiontest --cli $<TARGET_FILE:nuance-cli> --no-jit)
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64|i[3-6]86")
+            add_test(NAME instructiontest-jit
+                     COMMAND Python3::Interpreter ${NUANCE_TEST_TOOL} instructiontest --cli $<TARGET_FILE:nuance-cli>)
+        endif()
+    endif()
 endif()

@@ -1,0 +1,11 @@
+name = "Atari 800 Emulator"
+file = "extras/VM Labs - NUON (Digital)/Atari 800 Emulator (Unknown) (Unl).zip"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800

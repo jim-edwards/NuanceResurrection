@@ -21,3 +21,7 @@ NuonEnvironment.h
 NativeCodeCache.h
 nuon-roms/
 *.extract/
+
+# Game test references and results (game screenshots are not redistributable)
+tests/games/refs/
+test-results/
