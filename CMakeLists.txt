@@ -492,6 +492,11 @@ if(NUANCE_BUILD_CLI AND NOT WIN32 AND NOT NUANCE_GLES)
         m
     )
 
+    # A headless libretro frontend for the core a BUILD_LIBRETRO=ON build makes
+    add_executable(nuance-libretro-runner tools/libretro_runner.cpp)
+    target_include_directories(nuance-libretro-runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/libchdr/deps/miniz-3.1.1)
+    target_link_libraries(nuance-libretro-runner PRIVATE miniz OpenGL::EGL pthread dl)
+
     # ctest: instructiontest.cof on the interpreter, and on the JIT where there is one
     find_package(Python3 3.11 COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
