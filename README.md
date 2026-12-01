@@ -451,6 +451,26 @@ controller 1. Remote keys (`docs/dvd-player.md`): `0`-`9 POWER OPEN STOP PLAY PR
 SLOW_REV RESUME DISPLAY UP DOWN LEFT RIGHT ENTER CLEAR RETURN SETUP TITLE MENU ANGLE SUBTITLE AUDIO
 ZOOM NUON VOLUME`.
 
+### libretro core (nuance-libretro-runner)
+
+`nuance-libretro-runner` is a headless libretro frontend for the core that `-DBUILD_LIBRETRO=ON`
+builds. It is built alongside `nuance-cli` and covers what only the core has: its own run loop, the
+emulation thread, core options and unloading. It gives the core an offscreen EGL context, calls
+`retro_run` 60 times a second like a frontend waiting for the display (`--fast` doesn't wait), and
+takes the same scripts as `nuance-cli`, plus `<frame> option <key> <value>` to change a core option
+mid-run:
+
+```bash
+./nuance-libretro-runner --frames 900 --shot-every 300 --out shots \
+    --option nuance_scanlines=disabled ../build-libretro/nuance_libretro.so game.iso
+```
+
+The core's clock is the host's, so runs are not repeatable the way `nuance-cli` runs are. The JSON
+report adds the host frame rate, the audio received (`--wav FILE` saves it) and the core's log
+warnings and errors. `--thread` turns on the emulation thread, and `--bios-dir` says where the BIOS
+files are (default: next to the core). Exit codes: 0 ran all frames, 2 load failed, 5 timeout,
+6 bad script or option, 7 no picture.
+
 ## printf Debugging (kprintf) Support
 
 The Nuon rombios library implements a function `kprintf` which isn't included
