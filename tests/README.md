@@ -73,7 +73,8 @@ Besides pass/fail, each run records how far a game got on its own, shown in `ind
 | `black-screen` | nothing drawn in any screenshot |
 | `boots` | something drawn |
 | `title` | a `milestone = "title"` screenshot shows its reference's screen |
-| `game-loop` | it reached its title and at least one of its demo loops played (below) |
+| `demo-buggy` | it reached its title, but one of its demo loops went wrong or has a known issue |
+| `game-loop` | it reached its title and every one of its demo loops played as it should (below) |
 | `in-game` | the same for `milestone = "in-game"` (a script has to get the game there) |
 
 A milestone shot is looked for in a window around its frame, as emulation changes can move a game's
@@ -159,7 +160,10 @@ python3 tests/nuance_test.py report /tmp/run --wiki wiki --release 0.6.8 --commi
 git -C wiki add -A && git -C wiki diff --cached --stat
 ```
 
-Game pages show the screenshots and a still of each demo loop that links to its video.
+Game pages show the screenshots and a still of each demo loop that links to its video. GitHub hands
+a wiki's own files out as downloads, so videos kept there don't play in the browser; `--media DIR
+--media-url URL` puts them in a GitHub Pages checkout instead (a branch with Pages turned on) and links
+them from there.
 
 Each release's results are kept in the wiki (`releases/<release>.json`), so the next release is
 compared against them. Rerunning `report` for the same release replaces its pages and results.
