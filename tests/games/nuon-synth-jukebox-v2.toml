@@ -1,5 +1,7 @@
 name = "NUON Synth Jukebox (v2.0)"
 file = "extras/VM Labs - NUON (Digital)/NUON Synth Jukebox (USA) (v2.0) (Unl).zip"
+kind = "homebrew"
+description = "Music jukebox, version 2."
 known_issue = "The zip holds NUON.CD.2, a name the loader doesn't look for"
 
 [[shot]]

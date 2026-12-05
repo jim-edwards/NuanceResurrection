@@ -1,5 +1,8 @@
 name = "Bomb"
 file = "extras/VM Labs - NUON (Digital)/Bomb (Unknown) (Unl).zip"
+kind = "homebrew"
+description = "Homebrew game."
+developer = "Andreas Binner"
 
 [[shot]]
 name = "boot"
@@ -9,3 +12,9 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+milestone = "title"
+
+[[report]]
+by = "DemoCompatibility.txt in the repository"
+version = "an older version"
+text = "Playable."

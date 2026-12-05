@@ -1,5 +1,7 @@
 name = "Atari 800 Emulator"
 file = "extras/VM Labs - NUON (Digital)/Atari 800 Emulator (Unknown) (Unl).zip"
+kind = "homebrew"
+description = "An Atari 800 emulator for NUON."
 
 [[shot]]
 name = "boot"

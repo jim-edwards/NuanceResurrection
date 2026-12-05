@@ -1,5 +1,8 @@
 name = "Tempest 3000"
 file = "roms/tempest 3000 (usa, europe).bin"
+kind = "commercial"
+description = "Jeff Minter's tube shooter, the follow-up to Tempest 2000."
+year = 2000
 script = """
 660 press START   # past "your controller configuration has changed"
 """
@@ -11,3 +14,10 @@ frame = 600
 [[shot]]
 name = "title"
 frame = 1500
+milestone = "title"
+match = 0.25   # the dots behind the menu keep moving
+
+[[report]]
+by = "GameCompatibility.txt in the repository"
+version = "an older version"
+text = "Playable. (Hangs if dynamic compilation is enabled and MPE3PacketHack disabled, on entering level select.)"

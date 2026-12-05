@@ -62,6 +62,76 @@ Each run writes `test-results/<timestamp>/` with every screenshot, the logs, `re
 The references are only as good as the run they were taken from: look at them (the `index.html` of
 the `--generate` run) before trusting them.
 
+### How far a game gets
+
+Besides pass/fail, each run records how far a game got on its own, shown in `index.html` and kept in
+`results.json` as `reached`:
+
+| reached | meaning |
+|---|---|
+| `not-loading` | the game didn't load, or crashed before its first screenshot |
+| `black-screen` | nothing drawn in any screenshot |
+| `boots` | something drawn |
+| `title` | a `milestone = "title"` screenshot shows its reference's screen |
+| `in-game` | the same for `milestone = "in-game"` (a script has to get the game there) |
+
+A milestone shot is looked for in a window around its frame, as emulation changes can move a game's
+screens by some frames without anything being wrong. Title screens scroll and sparkle, so it is not
+an exact match either: `similarity`, the share of lit pixels that look the same, has to reach `match`.
+
+```toml
+[[shot]]
+name = "title"
+frame = 1500
+milestone = "title"
+window = 300                 # default: look from frame - 300 to frame + 300 ...
+step = 30                    # ... every 30 frames (default)
+match = 0.25                 # default 0.5; lower for screens with a lot moving over them
+region = [100, 130, 520, 50] # optional: compare only this part (x, y, width, height of 720x480)
+```
+
+Pick a frame in the middle of the time the screen is up, not near the end where the attract mode
+takes over: attract modes play differently once timing changes.
+
+## Compatibility pages
+
+Specs also say what the game is, its official status and what people report about it:
+
+```toml
+kind = "commercial"          # or "homebrew": which table it is listed in
+description = "Jeff Minter's tube shooter, the follow-up to Tempest 2000."
+developer = "..."            # optional
+year = 2000                  # optional
+
+[official]                   # set by the maintainer only, after playing the game
+status = "playable"          # not-loading, black-screen, boots, title, in-game, playable or perfect
+version = "0.6.8"
+notes = "Shown in the table"
+
+[[report]]                   # anyone: send a pull request that adds one
+by = "your GitHub name"
+version = "0.6.8"            # the release or commit you played
+platform = "Windows x64"     # optional
+date = "2026-12-05"          # optional
+text = "What happened"
+issue = 123                  # optional
+```
+
+`report` turns a run into pages for a GitHub wiki: a compatibility table, a page for the release with
+what changed since the previous one, and a page per game with its screenshots, history and reports.
+The wiki is a git repository; clone it, write into the clone, look at the diff, push:
+
+```bash
+git clone git@github.com:<owner>/<repo>.wiki.git wiki
+python3 tests/nuance_test.py run --cli build/nuance-cli --out /tmp/run
+python3 tests/nuance_test.py report /tmp/run --wiki wiki --release 0.6.8 --commit $(git rev-parse HEAD) \
+    --repo-url https://github.com/<owner>/<repo> --spec-url https://github.com/<owner>/<repo>/blob/<branch>/tests/games
+git -C wiki add -A && git -C wiki diff --cached --stat
+```
+
+Each release's results are kept in the wiki (`releases/<release>.json`), so the next release is
+compared against them. Rerunning `report` for the same release replaces its pages and results.
+
 ## Comparing two builds
 
 To see what a change does to every game, run both builds with a screenshot every N frames and compare

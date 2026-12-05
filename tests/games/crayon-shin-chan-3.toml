@@ -1,5 +1,7 @@
 name = "Crayon Shin-chan 3 (Jjangguneun Monmallyeo 3)"
 file = "roms/jjangguneun monmallyeo 3 - doraon jjanggu (korea).bin"
+kind = "commercial"
+description = "Game based on the Crayon Shin-chan series."
 
 [[shot]]
 name = "boot"
@@ -9,3 +11,8 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+
+[[report]]
+by = "GameCompatibility.txt in the repository"
+version = "an older version"
+text = "Playable."

@@ -1,5 +1,7 @@
 name = "NUON Boot Loader"
 file = "extras/VM Labs - NUON (Digital)/NUON Boot Loader (USA) (Unl).zip"
+kind = "homebrew"
+description = "Homebrew boot loader."
 
 [[shot]]
 name = "boot"
