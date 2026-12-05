@@ -10,8 +10,19 @@ not_black = false
 
 [[shot]]
 name = "title"
-frame = 1800
+frame = 780
 milestone = "title"
+
+# The attract loop shows How to Play, then the high scores of one mode, then the title again
+[[demo]]
+name = "Stage Mode scores"
+start = 1231
+end = 3149
+
+[[demo]]
+name = "Panic Mode scores"
+start = 4052
+end = 5973
 
 [[report]]
 by = "GameCompatibility.txt in the repository"

@@ -17,6 +17,52 @@ frame = 1500
 milestone = "title"
 match = 0.25   # the dots behind the menu keep moving
 
+# The loops take turns: a game on one of the webs then the high scores, or the credits
+[[demo]]
+name = "loop 1"
+start = 2480
+end = 5431
+
+[[demo]]
+name = "loop 2"
+start = 7091
+end = 8668
+
+[[demo]]
+name = "loop 3"
+start = 10329
+end = 12109
+
+[[demo]]
+name = "loop 4"
+start = 13763
+end = 15691
+
+[[demo]]
+name = "loop 5"
+start = 17350
+end = 19132
+
+[[demo]]
+name = "loop 6"
+start = 20825
+end = 22652
+
+[[demo]]
+name = "loop 7"
+start = 24276
+end = 26174
+
+[[demo]]
+name = "loop 8"
+start = 27798
+end = 30506
+
+[[demo]]
+name = "loop 9"
+start = 32149
+end = 34752
+
 [[report]]
 by = "GameCompatibility.txt in the repository"
 version = "an older version"

@@ -13,6 +13,23 @@ name = "title"
 frame = 1080   # from about 1600 on, the attract race, which differs with timing
 milestone = "title"
 
+# Each loop: loading, a two-player race on a different track, loading, the title again
+[[demo]]
+name = "track 1"
+start = 1664
+end = 4975
+
+[[demo]]
+name = "track 2"
+start = 6198
+end = 10637
+
+[[demo]]
+name = "track 3"
+start = 11861
+end = 15460
+known_issue = "The race stops at 00.08.4 and the picture freezes (with the interpreter too, in another race)"
+
 [[report]]
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
