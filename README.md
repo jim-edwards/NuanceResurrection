@@ -367,6 +367,16 @@ work without a display (`DISPLAY` unset, CI). `--no-video` skips GL entirely. At
 goes to stdout: the result, frame and cycle counts, the screenshots, and each MPE's `pcexec`, `mpectl`
 and `cc` (`--regs` adds the registers). kprintf output goes to stderr, or to `--kprintf FILE`.
 
+`--wav FILE` saves the sound on the same time line as the frames, with silence where the game played
+nothing. `--video FILE` writes every frame (or `--video-from N` to `--video-to N`) as raw RGB, for a pipe
+to ffmpeg:
+
+```bash
+mkfifo frames && ffmpeg -f rawvideo -pix_fmt rgb24 -s 720x480 -r 60 -i frames demo.mp4 &
+./nuance-cli --frames 3600 --video frames --wav demo.wav game.iso
+ffmpeg -i demo.mp4 -i demo.wav -c:v copy -c:a aac demo-with-sound.mp4
+```
+
 Exit codes: 0 ran all frames, 2 load failed, 3 all MPEs halted, 4 breakpoint (`--break ADDR`),
 5 timeout (`--timeout SECONDS`), 6 bad script. `nuance-cli --help` lists all options.
 
