@@ -106,6 +106,9 @@ struct Options
   std::string biosDir;
   std::string kprintfFile;
   std::string reportFile;
+  std::string wavFile;
+  std::string videoFile;
+  uint64 videoFrom = 0, videoTo = ~0ull;
   uint64 frames = 600;
   uint64 shotEvery = 0;
   uint32 cyclesPerUs = 20;
@@ -172,6 +175,11 @@ static void Usage()
     "  --crt               draw screenshots with the CRT shader\n"
     "  --regs              include the MPE registers in the report\n"
     "  --dump-mem A:L:FILE write L bytes from (hex) address A to FILE at the end\n"
+    "  --wav FILE          save the audio, 16-bit stereo; it starts at frame 0, with silence\n"
+    "                      wherever the game played nothing\n"
+    "  --video FILE        write every frame as raw RGB, 720x480, top row first (a pipe to ffmpeg:\n"
+    "                      -f rawvideo -pix_fmt rgb24 -s 720x480 -r 60 -i FILE)\n"
+    "  --video-from N, --video-to N  only frames N to N (both included)\n"
     "  --kprintf FILE      kprintf output goes there, default stderr\n"
     "  --bios-dir DIR      where bios.cof, minibios.cof, minibiosX.cof and nuance.cfg are,\n"
     "                      default: next to this executable\n"
@@ -203,6 +211,10 @@ static bool ParseArgs(int argc, char *argv[], Options &opt)
     else if (a == "--dump-mem") { if (!(v = next("ADDR:LEN:FILE"))) return false; opt.dumpMem.push_back(v); }
     else if (a == "--kprintf") { if (!(v = next("a file"))) return false; opt.kprintfFile = v; }
     else if (a == "--bios-dir") { if (!(v = next("a directory"))) return false; opt.biosDir = v; }
+    else if (a == "--wav") { if (!(v = next("a file"))) return false; opt.wavFile = v; }
+    else if (a == "--video") { if (!(v = next("a file"))) return false; opt.videoFile = v; }
+    else if (a == "--video-from") { if (!(v = next("a frame"))) return false; opt.videoFrom = strtoull(v, nullptr, 0); }
+    else if (a == "--video-to") { if (!(v = next("a frame"))) return false; opt.videoTo = strtoull(v, nullptr, 0); }
     else if (a == "-h" || a == "--help") return false;
     else if (!a.empty() && a[0] == '-') { fprintf(stderr, "unknown option %s\n", a.c_str()); return false; }
     else if (opt.game.empty()) opt.game = a;
@@ -370,7 +382,8 @@ static bool InitOffscreenGL()
   return true;
 }
 
-static bool SaveScreenshot(const std::string &file)
+// Draws the current picture and reads it back as RGB, bottom row first
+static void CapturePicture(std::vector<uint8> &pixels)
 {
   glBindFramebuffer(GL_FRAMEBUFFER, fbo);
   glViewport(0, 0, FB_WIDTH, FB_HEIGHT);
@@ -385,9 +398,15 @@ static bool SaveScreenshot(const std::string &file)
     RenderVideo(FB_WIDTH, FB_HEIGHT);
   }
 
-  std::vector<uint8> pixels(FB_WIDTH * FB_HEIGHT * 3);
+  pixels.resize(FB_WIDTH * FB_HEIGHT * 3);
   glPixelStorei(GL_PACK_ALIGNMENT, 1);
   glReadPixels(0, 0, FB_WIDTH, FB_HEIGHT, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+}
+
+static bool SaveScreenshot(const std::string &file)
+{
+  std::vector<uint8> pixels;
+  CapturePicture(pixels);
 
   size_t len = 0;
   void *png = tdefl_write_image_to_png_file_in_memory_ex(pixels.data(), FB_WIDTH, FB_HEIGHT, 3, &len, MZ_DEFAULT_LEVEL, MZ_TRUE); // GL rows are bottom-up
@@ -415,9 +434,69 @@ static void CloseOffscreenGL()
 }
 #else
 static bool InitOffscreenGL() { fprintf(stderr, "built without video\n"); return false; }
+static void CapturePicture(std::vector<uint8> &pixels) { pixels.assign(FB_WIDTH * FB_HEIGHT * 3, 0); }
 static bool SaveScreenshot(const std::string &) { return false; }
 static void CloseOffscreenGL() {}
 #endif
+
+// The audio as a WAV file whose time line is the emulated one: sample n plays at n / rate seconds after
+// frame 0, as the game produced it. Where the game produced nothing (before it starts its audio, or
+// when it is late with a period) there is silence, so the audio stays in step with the frames
+struct WavWriter
+{
+  FILE *f = nullptr;
+  uint32 rate = 0;
+  uint64 written = 0; // stereo frames
+
+  bool Open(const std::string &file)
+  {
+    f = fopen(file.c_str(), "wb");
+    if (f)
+      WriteHeader();
+    return f != nullptr;
+  }
+  void WriteHeader()
+  {
+    const uint32 dataBytes = (uint32)std::min<uint64>(written * 4, 0xFFFFFFF0ull);
+    auto u32 = [&](uint32 v) { const uint8 b[4] = { (uint8)v, (uint8)(v >> 8), (uint8)(v >> 16), (uint8)(v >> 24) }; fwrite(b, 4, 1, f); };
+    auto u16 = [&](uint16 v) { const uint8 b[2] = { (uint8)v, (uint8)(v >> 8) }; fwrite(b, 2, 1, f); };
+    fseek(f, 0, SEEK_SET);
+    fwrite("RIFF", 4, 1, f); u32(36 + dataBytes); fwrite("WAVEfmt ", 8, 1, f);
+    u32(16); u16(1); u16(2); u32(rate ? rate : 32000); u32((rate ? rate : 32000) * 4); u16(4); u16(16);
+    fwrite("data", 4, 1, f); u32(dataBytes);
+    fseek(f, 0, SEEK_END);
+  }
+  // count frames, handed over at emulated time nowUs: they play from then on
+  void Add(const int16_t *samples, uint32 count, uint64 nowUs, uint32 sampleRate)
+  {
+    if (!f || !count)
+      return;
+    if (!rate)
+      rate = sampleRate; // the first rate the game sets; games keep to one
+    const uint64 start = nowUs * rate / 1000000;
+    if (start > written)
+    {
+      static const int16_t zeros[2048] = {};
+      for (uint64 gap = start - written; gap; )
+      {
+        const uint32 n = (uint32)std::min<uint64>(gap, 1024);
+        fwrite(zeros, 4, n, f);
+        written += n;
+        gap -= n;
+      }
+    }
+    fwrite(samples, 4, count, f);
+    written += count;
+  }
+  void Close()
+  {
+    if (!f)
+      return;
+    WriteHeader();
+    fclose(f);
+    f = nullptr;
+  }
+};
 
 static std::string JsonString(const std::string &s)
 {
@@ -466,6 +545,8 @@ int main(int argc, char *argv[])
   opt.outDir = Absolute(opt.outDir);
   opt.reportFile = Absolute(opt.reportFile);
   opt.kprintfFile = Absolute(opt.kprintfFile);
+  opt.wavFile = Absolute(opt.wavFile);
+  opt.videoFile = Absolute(opt.videoFile);
   for (auto &d : opt.dumpMem)
   {
     const size_t c = d.rfind(':');
@@ -519,6 +600,20 @@ int main(int argc, char *argv[])
     nuonEnv.mpe[i].breakpointAddress = opt.breakAddress;
   nuonEnv.mpe[3].Go();
   bRun = true;
+
+  WavWriter wav;
+  if (!opt.wavFile.empty() && !wav.Open(opt.wavFile))
+    fprintf(stderr, "cannot write %s\n", opt.wavFile.c_str());
+  FILE *videoOut = nullptr;
+  if (!opt.videoFile.empty())
+  {
+    if (!video)
+      fprintf(stderr, "--video needs offscreen GL\n");
+    else if (!(videoOut = fopen(opt.videoFile.c_str(), "wb")))
+      fprintf(stderr, "cannot write %s\n", opt.videoFile.c_str());
+  }
+  uint64 videoFrames = 0;
+  std::vector<uint8> picture, flipped(FB_WIDTH * FB_HEIGHT * 3);
 
   // The loop of the standalone frontends, except that time is emulated (unless --cycles-per-us 0) and
   // audio is paced at its real period length and drained right away, as nobody listens
@@ -599,7 +694,9 @@ int main(int argc, char *argv[])
           lastTime3 += audioIntervalUs;
           if (now - lastTime3 >= audioIntervalUs)
             lastTime3 = now;
-          audioFrames += nuonEnv.DrainAudioRing(audioScratch.data(), (uint32)(audioScratch.size() / 2));
+          const uint32 drained = nuonEnv.DrainAudioRing(audioScratch.data(), (uint32)(audioScratch.size() / 2));
+          audioFrames += drained;
+          wav.Add(audioScratch.data(), drained, now, nuonEnv.nuonAudioPlaybackRate);
         }
       }
       else lastTime3 = now;
@@ -622,6 +719,16 @@ int main(int argc, char *argv[])
         }
         if (controller)
           controller[1].buttons = SwapBytes(held);
+
+        if (videoOut && frame >= opt.videoFrom && frame <= opt.videoTo)
+        {
+          CapturePicture(picture);
+          constexpr size_t row = FB_WIDTH * 3;
+          for (int y = 0; y < FB_HEIGHT; y++) // GL rows are bottom-up
+            memcpy(&flipped[y * row], &picture[(FB_HEIGHT - 1 - y) * row], row);
+          if (fwrite(flipped.data(), 1, flipped.size(), videoOut) == flipped.size())
+            videoFrames++;
+        }
 
         if (opt.shotEvery && (frame % opt.shotEvery) == 0)
         {
@@ -658,6 +765,9 @@ int main(int argc, char *argv[])
     }
   }
   const double wallSeconds = difftime(time(nullptr), wallStart);
+  wav.Close();
+  if (videoOut)
+    fclose(videoOut);
 
   for (const auto &d : opt.dumpMem)
   {
@@ -694,6 +804,9 @@ int main(int argc, char *argv[])
   report += "  \"cycles_per_us\": " + std::to_string(opt.cyclesPerUs) + ",\n";
   report += "  \"jit\": " + std::string(nuonEnv.compilerOptions.bAllowCompile ? "true" : "false") + ",\n";
   report += "  \"audio_frames\": " + std::to_string(audioFrames) + ",\n";
+  report += "  \"audio_rate\": " + std::to_string(nuonEnv.nuonAudioPlaybackRate) + ",\n";
+  if (videoOut)
+    report += "  \"video_frames\": " + std::to_string(videoFrames) + ",\n";
   report += "  \"wall_seconds\": " + std::to_string((int)wallSeconds) + ",\n";
   report += "  \"shots\": [";
   for (size_t i = 0; i < shots.size(); i++)
