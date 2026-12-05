@@ -10,7 +10,15 @@ not_black = false
 
 [[shot]]
 name = "title"
-frame = 1800
+frame = 7200   # after the intro, which ends at 6071
+milestone = "title"
+
+# The story intro, played once before the title; the title then stays up (ten minutes at least)
+[[demo]]
+name = "intro"
+start = 275
+end = 6071
+intro = true
 
 [[report]]
 by = "GameCompatibility.txt in the repository"

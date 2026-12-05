@@ -13,6 +13,17 @@ name = "title"
 frame = 1800
 milestone = "title"
 
+# Left at the menu for about four minutes, it plays games by itself, then shows the menu again
+[[demo]]
+name = "demo 1"
+start = 14522
+end = 20920
+
+[[demo]]
+name = "demo 2"
+start = 21254
+end = 28822
+
 [[report]]
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"

@@ -11,6 +11,7 @@ import concurrent.futures
 import hashlib
 import html
 import json
+import math
 import os
 import re
 import shutil
@@ -20,7 +21,10 @@ import sys
 import tempfile
 import time
 import tomllib
+import urllib.parse
+import wave
 import zlib
+from array import array
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -29,11 +33,11 @@ DEFAULT_REFS = SPEC_DIR / "refs"  # game screenshots are not redistributable: ke
 
 # How far a game gets, worst first. A run can show up to "in-game" by itself; "playable" and "perfect"
 # take a person playing the game, so only the maintainer's [official] status uses them.
-STATUSES = ["not-loading", "black-screen", "boots", "title", "in-game", "playable", "perfect"]
+STATUSES = ["not-loading", "black-screen", "boots", "title", "game-loop", "in-game", "playable", "perfect"]
 STATUS_TEXT = {"not-loading": "Doesn't load", "black-screen": "Black screen", "boots": "Boots", "title": "Title screen",
-               "in-game": "In-game", "playable": "Playable", "perfect": "Perfect"}
-STATUS_ICON = {"not-loading": "🔴", "black-screen": "🔴", "boots": "🟠", "title": "🟡", "in-game": "🟡",
-               "playable": "🟢", "perfect": "🟢"}
+               "game-loop": "Game loop", "in-game": "In-game", "playable": "Playable", "perfect": "Perfect"}
+STATUS_ICON = {"not-loading": "🔴", "black-screen": "🔴", "boots": "🟠", "title": "🟡", "game-loop": "🟡",
+               "in-game": "🟡", "playable": "🟢", "perfect": "🟢"}
 MILESTONES = ("title", "in-game")
 BOOT_LIT = 0.002  # a game boots once it draws something: "loading..." on black is about 0.5% lit
 MATCH = 0.5  # default similarity() at which a milestone screenshot counts as showing its reference's screen
@@ -226,6 +230,9 @@ def check_spec(path, spec):
         missing = [k for k in ("by", "version", "text") if k not in r]
         if missing:
             problems.append(f"a [[report]] lacks {', '.join(missing)}")
+    for d in spec_demos(spec):
+        if not (isinstance(d.get("start"), int) and isinstance(d.get("end"), int) and d["start"] < d["end"]):
+            problems.append(f"demo {d['name']}: needs start and end frames, start first")
     for s in spec.get("shot", []):
         if s.get("milestone") and s["milestone"] not in MILESTONES:
             problems.append(f"shot {s.get('name')}: milestone must be one of {', '.join(MILESTONES)}")
@@ -255,7 +262,7 @@ def locate_game(games_dir, rel):
     return hits[0] if hits else None
 
 
-def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout):
+def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout, with_demo=True, cli_args=()):
     out = out_root / spec["id"]
     res = {"id": spec["id"], "name": spec.get("name", spec["id"]), "known_issue": spec.get("known_issue"),
            "checks": [], "status": "pass"}
@@ -276,8 +283,19 @@ def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout)
     script.write_text(spec.get("script", "") + "\n" + "".join(
         f"{f} shot {shot_file(out, s, f).stem}\n" for s in shots for f in sorted(window_frames(s))))
     extra = ["--shot-every", str(every)] if every else []
-    extra += spec.get("options", [])
-    report = run_cli(cli, game, out, frames, script, extra, timeout)
+    extra += spec.get("options", []) + list(cli_args)
+    ff = None
+    demos = spec_demos(spec) if with_demo else []
+    if demos:
+        frames = max(frames, demo_capture_range(demos)[1])
+        demo_extra, ff = start_demo_capture(out, demos)
+        if demo_extra is None:
+            res["demo_error"], ff = ff, None
+        else:
+            extra += demo_extra
+    report = run_cli(cli, game, out, frames, script, extra, timeout and max(timeout, frames / 15))  # long demo runs
+    if ff:
+        finish_demo_capture(out, ff)
     res["report"] = {k: report.get(k) for k in ("result", "frames", "video_fields", "audio_frames", "exit_code", "wall")}
     if report.get("result") not in ("done", None) or report["exit_code"] not in (0,):
         res["status"] = "fail"
@@ -321,6 +339,13 @@ def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout)
         if check["problems"]:
             res["status"] = "fail"
         res["checks"].append(check)
+    if ff and reached != "black-screen":
+        res["demos"] = check_demos(spec, out, refs_dir, generate)
+        played = [d for d, sd in zip(res["demos"], spec_demos(spec)) if d.get("reached") and not sd.get("intro")]
+        if played and STATUSES.index(reached) >= STATUSES.index("title"):
+            reached = max(reached, "game-loop", key=STATUSES.index)
+        if any(d["problems"] and not d.get("known_issue") for d in res["demos"]) and not generate:
+            res["status"] = "fail"
     took_shots = any(Path(c["file"]).exists() for c in res["checks"])
     res["reached"] = reached if took_shots and report.get("result") != "load_failed" else "not-loading"
     if res["known_issue"]:
@@ -343,6 +368,225 @@ def find_milestone(out, shot, ref_rgb, width, match):
     return {"name": shot["milestone"], "reached": best is not None and best >= match, "frame": best_frame,
             "file": str(shot_file(out, shot, best_frame)) if best_frame else None,
             "similarity": None if best is None else round(best, 3)}
+
+
+# --- demo loops: recorded with sound, lined up with the reference recordings and compared ----------
+#
+# A spec's [[demo]] entries give the frames each attract-mode demo starts and ends at on the reference
+# build: from the first frame after the title screen gives way to the last before it comes back.
+# Games that play a different demo each time round have an entry for each. The run records from
+# `window` frames before the first to well after the last, as timing changes move them, and looks for
+# each demo where the one before it was found;
+# ffmpeg encodes the frames and writes a 32x24 grey signature of each, which is what the comparison
+# uses. The sound comes from nuance-cli's --wav, on the same time line as the frames.
+
+SIG_W, SIG_H = 32, 24
+SIG = SIG_W * SIG_H
+
+
+def spec_demos(spec):
+    demos = spec.get("demo", [])
+    demos = [demos] if isinstance(demos, dict) else demos
+    return [dict(d, name=d.get("name", f"demo {n + 1}")) for n, d in enumerate(demos)]
+
+
+def demo_file(demo):
+    return re.sub(r"[^a-z0-9]+", "-", demo["name"].lower()).strip("-")
+
+
+def demo_capture_range(demos):
+    return (max(1, min(d["start"] - d.get("window", 600) for d in demos)),
+            max(d["end"] + 2 * d.get("window", 600) for d in demos))
+
+
+def start_demo_capture(out, demos):
+    """Make the pipe nuance-cli writes the frames to, and the ffmpeg that reads it. Returns
+    (extra nuance-cli options, ffmpeg process) or (None, reason)."""
+    if not shutil.which("ffmpeg"):
+        return None, "ffmpeg not found"
+    first, last = demo_capture_range(demos)
+    fifo = out / "demo.fifo"
+    if fifo.exists():
+        fifo.unlink()
+    os.mkfifo(fifo)
+    ff = subprocess.Popen(
+        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", "720x480", "-r", "60", "-i", str(fifo), "-filter_complex",
+         f"[0:v]split=2[v][s];[s]scale={SIG_W}:{SIG_H}:flags=area,format=gray[g]",
+         "-map", "[v]", "-c:v", "libopenh264", "-b:v", "6M", str(out / "demo-capture.mp4"),
+         "-map", "[g]", "-f", "rawvideo", str(out / "demo-capture.sig")],
+        stdout=subprocess.DEVNULL, stderr=open(out / "ffmpeg.log", "w"))
+    return ["--wav", str(out / "audio.wav"), "--video", str(fifo), "--video-from", str(first),
+            "--video-to", str(last)], ff
+
+
+def finish_demo_capture(out, ff):
+    """nuance-cli has exited; if it never opened the pipe (the game didn't load), ffmpeg still waits."""
+    try:
+        ff.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        try:
+            os.close(os.open(out / "demo.fifo", os.O_WRONLY | os.O_NONBLOCK))
+            ff.wait(timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            ff.kill()
+            ff.wait()
+    (out / "demo.fifo").unlink(missing_ok=True)
+
+
+def read_sigs(path):
+    data = Path(path).read_bytes() if Path(path).exists() else b""
+    return [data[i:i + SIG] for i in range(0, len(data) - SIG + 1, SIG)]
+
+
+def sig_difference(a, b):
+    return sum(abs(x - y) for x, y in zip(a, b)) / (SIG * 255)
+
+
+def audio_envelope(wav_path, first_frame, count):
+    """Loudness per frame (1/60 s), in dB, from `first_frame` on; None without audio."""
+    try:
+        w = wave.open(str(wav_path))
+    except (OSError, wave.Error, EOFError):
+        return None
+    rate = w.getframerate()
+    w.setpos(min(w.getnframes(), int(first_frame * rate / 60)))
+    samples = array("h", w.readframes(int(count * rate / 60) + rate))
+    w.close()
+    if sys.byteorder == "big":
+        samples.byteswap()
+    env = []
+    for j in range(count):
+        a, b = int(j * rate / 60) * 2, int((j + 1) * rate / 60) * 2
+        chunk = samples[a:b:4]  # every other stereo frame, left channel: plenty for loudness
+        power = sum(v * v for v in chunk) / len(chunk) if len(chunk) else 0
+        env.append(round(10 * math.log10(power + 1), 2))
+    return env
+
+
+def correlation(a, b):
+    n = min(len(a), len(b))
+    if n < 2:
+        return None
+    a, b = a[:n], b[:n]
+    ma, mb = sum(a) / n, sum(b) / n
+    va = sum((x - ma) ** 2 for x in a)
+    vb = sum((y - mb) ** 2 for y in b)
+    if va == 0 or vb == 0:
+        return 1.0 if va == vb else 0.0
+    return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / math.sqrt(va * vb)
+
+
+def align(cand, ref):
+    """The offset into `cand` at which `ref` fits best: a coarse search on brightness, then the
+    best few offsets on the whole signatures."""
+    if not ref or len(cand) < len(ref):
+        return None
+    bc = [sum(f) for f in cand]
+    br = [sum(f) for f in ref]
+    step = max(1, len(ref) // 600)
+    costs = sorted((sum(abs(bc[o + i] - br[i]) for i in range(0, len(ref), step)), o)
+                   for o in range(len(cand) - len(ref) + 1))
+    step = max(1, len(ref) // 300)
+    return min((sum(sig_difference(cand[o + i], ref[i]) for i in range(0, len(ref), step)), o)
+               for _, o in costs[:8])[1]
+
+
+def longest_run(flags):
+    best = run = 0
+    for f in flags:
+        run = run + 1 if f else 0
+        best = max(best, run)
+    return best
+
+
+def demo_stats(sigs):
+    """What the game did during the demo: how long it showed black, how long the picture stood still."""
+    black = [sum(f) < SIG * 4 for f in sigs]
+    still = [sig_difference(a, b) < 0.002 for a, b in zip(sigs, sigs[1:])]
+    return {"black_run": longest_run(black), "still_run": longest_run(still)}
+
+
+def write_demo_clip(out, index, frame, length, dest):
+    """One demo alone, at half size, with its sound: what the wiki links to. `index` is where it starts
+    in the recording, `frame` the frame number that is, which places it in the sound."""
+    cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{index / 60:.4f}",
+           "-i", str(out / "demo-capture.mp4"), "-ss", f"{frame / 60:.4f}", "-i", str(out / "audio.wav"),
+           "-t", f"{length / 60:.4f}", "-map", "0:v", "-map", "1:a", "-vf", "scale=360:240",
+           "-c:v", "libopenh264", "-b:v", "700k", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(dest)]
+    return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+def check_demo(spec, demo, sigs, capture_first, out, refs_dir, generate, shift=0):
+    """Line one demo up with its reference, `shift` frames from where the reference has it, and compare
+    them. The demo counts as played when it is not black or standing still for longer than the
+    reference's, and at least `match` of its frames look like the reference's."""
+    w = demo.get("window", 600)
+    win_first = max(capture_first, demo["start"] + shift - w)
+    win_last = demo["end"] + shift + w
+    base = win_first - capture_first
+    cand = sigs[base:base + win_last - win_first + 1]
+    length = demo["end"] - demo["start"] + 1
+    res = {"name": demo["name"], "start": demo["start"], "end": demo["end"], "problems": []}
+    ref_sig = refs_dir / spec["id"] / f"{demo_file(demo)}.sig"
+    ref_json = ref_sig.with_suffix(".json")
+    if generate:
+        offset = demo["start"] - win_first
+        ref_sigs = cand[offset:offset + length]
+        if len(ref_sigs) == length:
+            ref_sig.parent.mkdir(parents=True, exist_ok=True)
+            ref_sig.write_bytes(b"".join(ref_sigs))
+            ref_json.write_text(json.dumps({"start": demo["start"], "end": demo["end"], "stats": demo_stats(ref_sigs),
+                                            "audio": audio_envelope(out / "audio.wav", demo["start"], length)}))
+    else:
+        ref_sigs = read_sigs(ref_sig)
+        if not ref_sigs:
+            res["problems"].append(f"{demo['name']}: no reference (run with --generate)")
+            return res
+        offset = align(cand, ref_sigs)
+    if offset is None or offset + length > len(cand):
+        res["problems"].append(f"{demo['name']}: recorded {len(cand)} frames, too few")
+        return res
+    mine = cand[offset:offset + length]
+    frame = win_first + offset
+    ref_meta = json.loads(ref_json.read_text()) if ref_json.exists() else {}
+    stats = demo_stats(mine)
+    ref_stats = ref_meta.get("stats", stats)
+    res.update(stats)
+    res["moved"] = frame - demo["start"]  # frames later (or earlier) than on the reference
+    same = [sig_difference(a, b) <= 0.04 for a, b in zip(mine[::2], ref_sigs[::2])]
+    res["video_match"] = round(sum(same) / len(same), 3) if same else 0.0
+    env = audio_envelope(out / "audio.wav", frame, length)
+    ref_env = ref_meta.get("audio")
+    if env and ref_env:
+        # sound can sit a little apart from the picture: try a few frames either way
+        res["audio_match"] = round(max(correlation(env[max(0, d):], ref_env[max(0, -d):]) or 0
+                                       for d in range(-6, 7)), 3)
+        res["audio_level"] = round(sum(env) / len(env) - sum(ref_env) / len(ref_env), 1)
+    if stats["black_run"] > ref_stats["black_run"] + 60:
+        res["problems"].append(f"{demo['name']}: black for {stats['black_run'] / 60:.1f} s")
+    if stats["still_run"] > ref_stats["still_run"] + 120:
+        res["problems"].append(f"{demo['name']}: the picture stood still for {stats['still_run'] / 60:.1f} s")
+    if res["video_match"] < demo.get("match", 0.3):
+        res["problems"].append(f"{demo['name']}: looks different, {res['video_match']:.0%} of frames alike")
+    if demo.get("known_issue"):
+        res["known_issue"] = demo["known_issue"]
+    res["reached"] = not res["problems"] and not demo.get("known_issue")
+    clip = out / f"{demo_file(demo)}.mp4"
+    if write_demo_clip(out, frame - capture_first, frame, length, clip):
+        res["clip"] = str(clip)
+    return res
+
+
+def check_demos(spec, out, refs_dir, generate):
+    demos = spec_demos(spec)
+    sigs = read_sigs(out / "demo-capture.sig")
+    first, _ = demo_capture_range(demos)
+    results, shift = [], 0
+    for d in demos:
+        results.append(check_demo(spec, d, sigs, first, out, refs_dir, generate, shift))
+        shift = results[-1].get("moved", shift)  # an earlier demo running longer moves all after it
+    return results
 
 
 STATUS_COLOR = {"pass": "#2e7d32", "fail": "#c62828", "known_issue": "#9e9e9e", "unexpected_pass": "#ef6c00",
@@ -379,13 +623,14 @@ def cmd_run(args):
     specs = load_specs(args.filter)
     print(f"{len(specs)} specs, {cli}, results in {out_root}", flush=True)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
-        futures = [ex.submit(run_spec, s, cli, games_dir, refs_dir, out_root, args.generate, args.every, args.timeout)
-                   for s in specs]
+        futures = [ex.submit(run_spec, s, cli, games_dir, refs_dir, out_root, args.generate, args.every, args.timeout,
+                             not args.no_demo, args.cli_args.split()) for s in specs]
         results = []
         for f in futures:
             r = f.result()
             results.append(r)
-            problems = "; ".join(p for c in r["checks"] for p in c["problems"]) or r.get("error", "")
+            problems = "; ".join([p for c in r["checks"] for p in c["problems"]] +
+                                 [p for d in r.get("demos", []) for p in d["problems"]]) or r.get("error", "")
             print(f"  {r['status']:16s} {r.get('reached', ''):13s} {r['name']}  {problems}", flush=True)
     (out_root / "results.json").write_text(json.dumps(results, indent=1))
     write_run_report(out_root, results, f"nuance-cli game tests {out_root.name}")
@@ -437,12 +682,23 @@ def cmd_compare(args):
 #
 # The wiki is a git repository (<repo>.wiki.git). `report` writes into a clone of it:
 #   releases/<release>.json        what each release reached, kept so later releases compare against it
-#   images/<release>/<game>/*.png  the run's screenshots at half size, and a thumbnail per game
+#   images/<release>/<game>/       the run's screenshots at half size, a thumbnail, the demo loop videos
 #   Compatibility.md, Release-<release>.md and a page per game, rewritten each time
 # Push the clone yourself after looking at `git diff`.
 
 def page_name(text):
-    return re.sub(r"[^A-Za-z0-9]+", "-", text).strip("-")
+    """A wiki page's file name. GitHub shows it as the page's title with each '-' as a space, so a real
+    hyphen becomes a non-breaking one (U+2011), and what a file name can't hold is left out."""
+    name = re.sub(r'[\\/:*?"<>|#%]', "", text).replace("-", "\u2011")
+    return re.sub(r"\s+", "-", name.strip())
+
+
+def page_link(text):
+    return urllib.parse.quote(page_name(text))
+
+
+def release_slug(release):
+    return re.sub(r"[^A-Za-z0-9.]+", "-", release).strip("-")
 
 
 def status_text(status):
@@ -451,18 +707,20 @@ def status_text(status):
 
 def official_text(spec):
     o = spec.get("official")
-    return status_text(o["status"]) if o else "⚪ Not rated yet"
+    return status_text(o["status"]) if o else "⚪ Not rated"
 
 
 def expected_reach(spec):
     """How far a run should get on its own when the game is as good as its official status says: the
-    official status, but no further than the furthest milestone the spec has a screenshot for."""
+    official status, but no further than the furthest the spec can check."""
     o = spec.get("official")
     if not o:
         return None
-    furthest = max([STATUSES.index("boots")] + [STATUSES.index(s["milestone"]) for s in spec.get("shot", [])
-                                                 if s.get("milestone")])
-    return STATUSES[min(STATUSES.index(o["status"]), furthest)]
+    checks = [STATUSES.index("boots")] + [STATUSES.index(s["milestone"]) for s in spec.get("shot", [])
+                                          if s.get("milestone")]
+    if spec_demos(spec):
+        checks.append(STATUSES.index("game-loop"))
+    return STATUSES[min(STATUSES.index(o["status"]), max(checks))]
 
 
 def change_text(now, before):
@@ -478,11 +736,24 @@ def md(text):
     return str(text).replace("|", "\\|").replace("\n", " ")
 
 
-def publish_images(result, run_root, wiki, slug):
-    """Copy the run's screenshots into the wiki at half size; return [(caption, path)] and a thumbnail."""
-    shots, thumb = [], None
+def clock(frame):
+    s = round(frame / 60)
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def percent(v):
+    return "–" if v is None else f"{v:.0%}"
+
+
+def publish_media(result, run_root, wiki, slug):
+    """Copy the run's screenshots into the wiki at half size, a thumbnail, and each demo loop's video
+    with a still from its middle. Returns {"shots": [(caption, path)], "thumb": path, "demos": [...]}."""
+    media = {"shots": [], "thumb": None, "demos": []}
     dest = wiki / "images" / slug / result["id"]
-    dest.mkdir(parents=True, exist_ok=True)
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    thumb_src = None
     for c in result.get("checks", []):
         m = c.get("milestone") or {}
         src = Path(m["file"]) if m.get("reached") and m.get("file") else Path(c["file"])
@@ -495,12 +766,43 @@ def publish_images(result, run_root, wiki, slug):
         sw, sh, small = downscale(w, h, rgb, 2)
         out = dest / f"{c['name']}.png"
         write_png(out, sw, sh, small)
-        shots.append((f"{c['name']}, frame {frame} ({frame / 60:.0f} s)", out.relative_to(wiki)))
-        if c.get("lit", 0) >= BOOT_LIT or thumb is None:
-            tw, th, tiny = downscale(sw, sh, small, 2)
-            thumb = dest / "thumb.png"
-            write_png(thumb, tw, th, tiny)
-    return shots, thumb.relative_to(wiki) if thumb else None
+        media["shots"].append((f"{c['name']}, {clock(frame)}", out.relative_to(wiki)))
+        if thumb_src is None or c.get("lit", 0) >= BOOT_LIT:
+            thumb_src = (w, h, rgb)
+    if thumb_src:
+        tw, th, tiny = downscale(*thumb_src, 3)
+        write_png(dest / "thumb.png", tw, th, tiny)
+        media["thumb"] = (dest / "thumb.png").relative_to(wiki)
+    for d in result.get("demos", []):
+        clip = Path(d["clip"]) if d.get("clip") else None
+        if not clip or not clip.exists():
+            continue
+        name = demo_file(d)
+        shutil.copyfile(clip, dest / f"{name}.mp4")
+        length = d["end"] - d["start"] + 1
+        subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{length / 120:.3f}",
+                        "-i", str(dest / f"{name}.mp4"), "-frames:v", "1", str(dest / f"{name}.png")],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        poster = dest / f"{name}.png"
+        media["demos"].append({"name": d["name"], "clip": (dest / f"{name}.mp4").relative_to(wiki),
+                               "poster": poster.relative_to(wiki) if poster.exists() else None,
+                               "caption": f"{d['name']}, {clock(length)} ▶"})
+    return media
+
+
+def demo_summary(demo):
+    """What a release's results keep about a demo loop."""
+    return {k: demo.get(k) for k in ("video_match", "audio_match", "audio_level", "moved", "reached")}
+
+
+def demo_line(d):
+    """A demo's comparison with its reference, for the tables."""
+    if d.get("video_match") is None:
+        return "–", "–", "not recorded"
+    moved = d.get("moved", 0)
+    timing = "as the reference" if not moved else f"{abs(moved)} frames {'later' if moved > 0 else 'earlier'}"
+    sound = "–" if d.get("audio_match") is None else f"{d['audio_match']:.2f}"
+    return percent(d["video_match"]), sound, timing
 
 
 def cmd_report(args):
@@ -508,30 +810,35 @@ def cmd_report(args):
     wiki = Path(args.wiki).resolve()
     results = {r["id"]: r for r in json.loads((run_root / "results.json").read_text())}
     specs = {s["id"]: s for s in load_specs(None)}
-    slug = page_name(args.release)
+    slug = release_slug(args.release)
     date = args.date or time.strftime("%Y-%m-%d")
 
     (wiki / "releases").mkdir(parents=True, exist_ok=True)
     (wiki / "releases" / f"{slug}.json").write_text(json.dumps({
         "release": args.release, "slug": slug, "commit": args.commit, "date": date,
-        "games": {i: {"name": r["name"], "reached": r.get("reached", r["status"])} for i, r in results.items()}},
-        indent=1) + "\n")
+        "games": {i: {"name": r["name"], "reached": r.get("reached", r["status"]),
+                      "demos": {d["name"]: demo_summary(d) for d in r.get("demos", [])}}
+                  for i, r in results.items()}}, indent=1) + "\n")
     history = sorted((json.loads(f.read_text()) for f in (wiki / "releases").glob("*.json")),
                      key=lambda h: (h["date"], h["release"]))
     mine = next(i for i, h in enumerate(history) if h["slug"] == slug)
     previous = history[mine - 1] if mine > 0 else None
 
     print(f"{len(results)} games, release {args.release}, previous {previous['release'] if previous else 'none'}")
-    images = {}
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
-        for i, got in zip(results, ex.map(lambda r: publish_images(r, run_root, wiki, slug), results.values())):
-            images[i] = got
+        media = dict(zip(results, ex.map(lambda r: publish_media(r, run_root, wiki, slug), results.values())))
 
     built = f"`{args.commit}`" if args.commit else "an unrecorded commit"
     if args.repo_url and args.commit:
         built = f"[`{args.commit[:7]}`]({args.repo_url}/commit/{args.commit})"
     spec_link = (lambda i: f"[tests/games/{i}.toml]({args.spec_url.rstrip('/')}/{i}.toml)") if args.spec_url \
         else (lambda i: f"`tests/games/{i}.toml`")
+    release_page = f"Release-{slug}"
+    written = []
+
+    def write_page(name, lines):
+        (wiki / f"{name}.md").write_text("\n".join(lines))
+        written.append(f"{name}.md")
 
     def reached(i):
         return results[i].get("reached", results[i]["status"])
@@ -542,18 +849,17 @@ def cmd_report(args):
         return exp and r in STATUSES and STATUSES.index(r) < STATUSES.index(exp)
 
     def row(i):
-        spec, (_, thumb) = specs.get(i, {}), images[i]
+        thumb = media[i]["thumb"]
         before = previous["games"].get(i, {}).get("reached") if previous else None
-        notes = (spec.get("official") or {}).get("notes") or spec.get("known_issue") or ""
-        tested = status_text(reached(i)) + (" ⚠️" if warn(i) else "")
-        img = f'<img src="{thumb}" width="120">' if thumb else ""
-        cells = [img, f"[{md(results[i]['name'])}]({page_name(results[i]['name'])})", official_text(spec), tested]
+        img = f'<img src="{thumb}" width="240">' if thumb else ""
+        cells = [img, f"[{md(results[i]['name'])}]({page_link(results[i]['name'])})", official_text(specs.get(i, {})),
+                 status_text(reached(i)) + (" ⚠️" if warn(i) else "")]
         if previous:
             cells.append(change_text(reached(i), before))
-        return "| " + " | ".join(cells + [md(notes)]) + " |"
+        return "| " + " | ".join(cells) + " |"
 
-    head = "|  | Game | Status | Tested |" + (f" Since {md(previous['release'])} |" if previous else "") + " Notes |"
-    rule = "|---|---|---|---|" + ("---|" if previous else "") + "---|"
+    head = "|  | Game | Status | Tested |" + (f" Since {md(previous['release'])} |" if previous else "")
+    rule = "|---|---|---|---|" + ("---|" if previous else "")
     groups = {"Commercial games": [], "Homebrew, demos and tools": []}
     for i in sorted(results, key=lambda i: results[i]["name"].lower()):
         groups["Commercial games" if specs.get(i, {}).get("kind") == "commercial"
@@ -562,26 +868,28 @@ def cmd_report(args):
     for i in results:
         counts[reached(i)] = counts.get(reached(i), 0) + 1
 
-    lines = [f"# Compatibility", "",
-             f"How each game does in **{md(args.release)}**, built from {built} and tested on {date}.", "",
+    note = [args.note, ""] if args.note else []
+    lines = [f"How each game does in **{md(args.release)}**, built from {built} and tested on {date}.", ""] + note + [
              "- **Status** is the maintainer's verdict after playing the game.",
-             "- **Tested** is how far the automated run got on its own. It starts each game without anyone "
-             "playing, so it tells boots, title screen and in-game apart, never how well a game plays. "
-             "⚠️ marks a game that got less far than its status says it should.",
-             "- See a game's page for its screenshots, history and reports.", "",
-             "Tested: " + ", ".join(f"{STATUS_TEXT.get(k, k)} {v}" for k, v in
-                                     sorted(counts.items(), key=lambda kv: -STATUSES.index(kv[0])
-                                            if kv[0] in STATUSES else 1)), ""]
+             "- **Tested** is how far the automated run got on its own, without anyone playing: it boots, "
+             "shows its title screen, or plays its demo loop (**Game loop**). ⚠️ marks a game that got less "
+             "far than its status says it should.",
+             "- A game's page has its screenshots, its demo loops as videos with sound, its history and reports.",
+             "", "Tested: " + ", ".join(f"{STATUS_TEXT.get(k, k)} {v}" for k, v in
+                                       sorted(counts.items(), key=lambda kv: -STATUSES.index(kv[0])
+                                              if kv[0] in STATUSES else 1)), ""]
     for title, ids in groups.items():
         if ids:
             lines += [f"## {title}", "", head, rule] + [row(i) for i in ids] + [""]
+    tracker = f"[a bug report]({args.issues_url})" if args.issues_url else "a bug report"
     lines += ["## Reporting a problem", "",
-              "Open a pull request that adds a `[[report]]` to the game's spec in `tests/games/` "
-              "(see `tests/README.md`), or open an issue. The status is set by the maintainer.", ""]
-    (wiki / "Compatibility.md").write_text("\n".join(lines))
+              f"Found a game that doesn't work as it says here? Please file {tracker} describing the problem: "
+              "the game, the Nuance version or build and the platform you ran it on, what you did and what "
+              "happened. A screenshot or video helps.", ""]
+    write_page("Compatibility", lines)
 
-    # what changed since the previous release
-    rel = [f"# {md(args.release)}", "", f"Built from {built}, tested on {date}. [All games](Compatibility)", ""]
+    # what changed since the previous release, and how each demo loop compares with its reference
+    rel = [f"Built from {built}, tested on {date}. [All games](Compatibility)", ""] + note
     if not previous:
         rel += ["The first release tested; there is nothing to compare with yet.", ""]
     else:
@@ -593,17 +901,29 @@ def cmd_report(args):
             rel += ["| Game | Before | Now |", "|---|---|---|"]
             for i in sorted(changed, key=lambda i: results[i]["name"].lower()):
                 before = previous["games"].get(i, {}).get("reached")
-                rel.append(f"| [{md(results[i]['name'])}]({page_name(results[i]['name'])}) | "
+                rel.append(f"| [{md(results[i]['name'])}]({page_link(results[i]['name'])}) | "
                            f"{status_text(before) if before else 'not tested'} | {status_text(reached(i))} |")
             rel.append("")
-    (wiki / f"Release-{slug}.md").write_text("\n".join(rel))
+    with_demos = [i for i in sorted(results, key=lambda i: results[i]["name"].lower()) if results[i].get("demos")]
+    if with_demos:
+        rel += ["## Demo loops", "",
+                "Each demo loop is recorded and compared with the reference recording: how many of its frames "
+                "look alike, and how closely the loudness of its sound follows the reference's (1 = the same).", "",
+                "| Game | Demo | Picture alike | Sound | Timing |", "|---|---|---|---|---|"]
+        for i in with_demos:
+            for d in results[i]["demos"]:
+                pic, sound, timing = demo_line(d)
+                rel.append(f"| [{md(results[i]['name'])}]({page_link(results[i]['name'])}) | {md(d['name'])} | "
+                           f"{pic} | {sound} | {timing} |")
+        rel.append("")
+    write_page(release_page, rel)
 
     # a page per game
     for i, r in results.items():
-        spec, (shots, _) = specs.get(i, {}), images[i]
+        spec, m = specs.get(i, {}), media[i]
         about = " · ".join(str(x) for x in (spec.get("developer"), spec.get("year")) if x)
         o = spec.get("official")
-        lines = [f"# {md(r['name'])}", ""]
+        lines = []
         if spec.get("description"):
             lines += [spec["description"] + (f" ({about})" if about else ""), ""]
         lines += ["| Status | Tested in " + md(args.release) + " |", "|---|---|",
@@ -613,15 +933,46 @@ def cmd_report(args):
             lines += [o["notes"], ""]
         if r.get("error") and r["status"] != "missing":
             lines += [f"The test run ended early: {md(r['error'])}.", ""]
-        if shots:
-            lines += [f"## Screenshots ({md(args.release)})", "", "| " + " | ".join(c for c, _ in shots) + " |",
-                      "|" + "---|" * len(shots), "| " + " | ".join(f'<img src="{p}" width="360">' for _, p in shots)
-                      + " |", ""]
-        lines += ["## History", "", "| Release | Tested on | Tested |", "|---|---|---|"]
+        cols = [(c, f'<img src="{p}" width="360">') for c, p in m["shots"]]
+        if m["demos"]:
+            d = m["demos"][0]
+            still = f'<img src="{d["poster"]}" width="360">' if d["poster"] else "▶"
+            more = f" (1 of {len(m['demos'])})" if len(m["demos"]) > 1 else ""
+            cols.append((f"demo loop{more} ▶", f'<a href="{d["clip"]}">{still}</a>'))
+        if cols:
+            lines += [f"## Screenshots ({md(args.release)})", "",
+                      "| " + " | ".join(c for c, _ in cols) + " |", "|" + "---|" * len(cols),
+                      "| " + " | ".join(x for _, x in cols) + " |", ""]
+        if spec_demos(spec):
+            lines += ["## Demo loops", "",
+                      "What the game plays by itself between showings of its title screen, recorded with sound "
+                      "(click a still for the video) and compared with the reference recording: how many frames "
+                      "look alike, and how closely the loudness of the sound follows the reference's (1 = the same).", "",
+                      "| Video | Demo | Frames (reference) | Length | Picture alike | Sound | Timing |",
+                      "|---|---|---|---|---|---|---|"]
+            got = {d["name"]: d for d in r.get("demos", [])}
+            stills = {d["name"]: d for d in m["demos"]}
+            for sd in spec_demos(spec):
+                pic, sound, timing = demo_line(got.get(sd["name"], {}))
+                v = stills.get(sd["name"])
+                video = (f'<a href="{v["clip"]}"><img src="{v["poster"]}" width="240"></a>' if v and v["poster"]
+                         else f'[▶]({v["clip"]})' if v else "")
+                lines.append(f"| {video} | {md(sd['name'])} | {sd['start']}–{sd['end']} | "
+                             f"{clock(sd['end'] - sd['start'] + 1)} | {pic} | {sound} | {timing} |")
+            lines.append("")
+            problems = [f"{d['name']}: known issue: {d['known_issue']}" for d in r.get("demos", [])
+                        if d.get("known_issue")] + \
+                       [p for d in r.get("demos", []) for p in d["problems"]] + \
+                       ([r["demo_error"]] if r.get("demo_error") else [])
+            lines += [f"- {md(p)}" for p in problems] + ([""] if problems else [])
+        lines += ["## History", "", "| Release | Tested on | Tested | Demo loops alike |", "|---|---|---|---|"]
         for h in reversed(history):
             g = h["games"].get(i)
             if g:
-                lines.append(f"| [{md(h['release'])}](Release-{h['slug']}) | {h['date']} | {status_text(g['reached'])} |")
+                ds = list((g.get("demos") or {}).values())
+                alike = f"{sum(1 for d in ds if d.get('reached'))} of {len(ds)}" if ds else "–"
+                lines.append(f"| [{md(h['release'])}](Release-{h['slug']}) | {h['date']} | {status_text(g['reached'])} | "
+                             f"{alike} |")
         lines.append("")
         if spec.get("report"):
             lines += ["## Reports", ""]
@@ -634,14 +985,22 @@ def cmd_report(args):
         if spec.get("known_issue"):
             lines += ["## Known issue", "", spec["known_issue"], ""]
         lines += [f"Test spec: {spec_link(i)}", ""]
-        (wiki / f"{page_name(r['name'])}.md").write_text("\n".join(lines))
+        write_page(page_name(r["name"]), lines)
 
     releases = " · ".join(f"[{md(h['release'])}](Release-{h['slug']})" for h in reversed(history))
     (wiki / "_Sidebar.md").write_text(f"**[Compatibility](Compatibility)**\n\nReleases: {releases}\n")
     if not (wiki / "Home.md").exists():
-        (wiki / "Home.md").write_text("# NuanceResurrection\n\nSee [Compatibility](Compatibility) for how each game "
-                                      "runs, and the release pages for what changed.\n")
-    print(f"wrote {wiki}: Compatibility.md, Release-{slug}.md, {len(results)} game pages")
+        (wiki / "Home.md").write_text("See [Compatibility](Compatibility) for how each game runs, and the release "
+                                      "pages for what changed.\n")
+    # pages an earlier report wrote that this one didn't: a game renamed or gone. Other release pages stay.
+    generated = wiki / ".generated.json"
+    before = set(json.loads(generated.read_text())) if generated.exists() else set()
+    for stale in before - set(written):
+        if not stale.startswith("Release-"):
+            (wiki / stale).unlink(missing_ok=True)
+    generated.write_text(json.dumps(sorted(before | set(written) - {s for s in before - set(written)
+                                                                     if not s.startswith("Release-")}), indent=1))
+    print(f"wrote {wiki}: Compatibility.md, {release_page}.md, {len(results)} game pages")
     return 0
 
 
@@ -665,7 +1024,9 @@ def main():
     run.add_argument("--generate", action="store_true", help="save this run's screenshots as the references")
     run.add_argument("--every", type=int, default=0, help="also a screenshot every N frames (for compare)")
     run.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
-    run.add_argument("--timeout", type=float, default=600, help="host seconds per game")
+    run.add_argument("--timeout", type=float, default=900, help="host seconds per game, at least 1 per 15 frames")
+    run.add_argument("--no-demo", action="store_true", help="don't record and compare the demo loops")
+    run.add_argument("--cli-args", default="", help="more nuance-cli options for every game, e.g. \"--no-jit\"")
     run.set_defaults(func=cmd_run)
 
     cmp = sub.add_parser("compare", help="compare two runs' screenshots")
@@ -680,6 +1041,8 @@ def main():
     rep.add_argument("--release", required=True, help="what was tested, e.g. 0.6.8")
     rep.add_argument("--commit", help="the commit it was built from")
     rep.add_argument("--date", help="default: today")
+    rep.add_argument("--note", help="a line about the build, shown under the release")
+    rep.add_argument("--issues-url", help="where to file bug reports, for the Reporting a problem section")
     rep.add_argument("--repo-url", help="for commit links, e.g. https://github.com/<owner>/<repo>")
     rep.add_argument("--spec-url", help="where the specs are browsed, for links from the game pages")
     rep.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))

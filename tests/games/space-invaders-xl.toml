@@ -10,8 +10,34 @@ not_black = false
 
 [[shot]]
 name = "title"
-frame = 1800
+frame = 600
 milestone = "title"
+
+# Each loop: a classic-mode attract, the XL two-player demo, then a timed round; a different one each time
+[[demo]]
+name = "loop 1"
+start = 1068
+end = 4321
+
+[[demo]]
+name = "loop 2"
+start = 5216
+end = 9777
+
+[[demo]]
+name = "loop 3"
+start = 10669
+end = 19143
+
+[[demo]]
+name = "loop 4"
+start = 20033
+end = 25136
+
+[[demo]]
+name = "loop 5"
+start = 26026
+end = 30432
 
 [[report]]
 by = "GameCompatibility.txt in the repository"

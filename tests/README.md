@@ -73,6 +73,7 @@ Besides pass/fail, each run records how far a game got on its own, shown in `ind
 | `black-screen` | nothing drawn in any screenshot |
 | `boots` | something drawn |
 | `title` | a `milestone = "title"` screenshot shows its reference's screen |
+| `game-loop` | it reached its title and at least one of its demo loops played (below) |
 | `in-game` | the same for `milestone = "in-game"` (a script has to get the game there) |
 
 A milestone shot is looked for in a window around its frame, as emulation changes can move a game's
@@ -92,6 +93,35 @@ region = [100, 130, 520, 50] # optional: compare only this part (x, y, width, he
 
 Pick a frame in the middle of the time the screen is up, not near the end where the attract mode
 takes over: attract modes play differently once timing changes.
+
+### Demo loops
+
+Left alone at its title screen, a game plays a demo by itself and comes back to the title. Each
+`[[demo]]` gives the frames one of them takes on the reference build, from the first frame after the
+title screen gives way to the last before it comes back. Games that play a different demo each time
+round get an entry for each:
+
+```toml
+[[demo]]
+name = "lava race"           # default "demo 1", "demo 2", ...
+start = 1664
+end = 4975
+window = 600                 # default: look for it this many frames earlier or later than the
+                             # reference has it (after the shift of the demo before it)
+match = 0.3                  # default: share of its frames that must look like the reference's
+known_issue = "..."          # optional: recorded and shown, but it doesn't count or fail the run
+intro = true                 # optional: an intro played once, not a loop; doesn't count for game-loop
+```
+
+The run records the demos with their sound (this needs `ffmpeg`), finds each one in the recording
+where it fits the reference recording best, and compares them: the share of frames that look alike,
+and how closely the loudness of the sound follows the reference's. A demo counts as played when it
+looks like the reference's for `match` of its frames and is not black or standing still for longer
+than the reference's. Each demo is also cut out as `<run>/<game>/<name>.mp4`, half size, with sound.
+`--generate` records the references (`refs/<game>/<name>.sig` and `.json`); `--no-demo` skips all this.
+
+To find where the demos are, run the game for some minutes with `--shot-every 60` and look at the
+pictures, then narrow the frames down: see `--video` and `--wav` in `nuance-cli --help`.
 
 ## Compatibility pages
 
@@ -128,6 +158,8 @@ python3 tests/nuance_test.py report /tmp/run --wiki wiki --release 0.6.8 --commi
     --repo-url https://github.com/<owner>/<repo> --spec-url https://github.com/<owner>/<repo>/blob/<branch>/tests/games
 git -C wiki add -A && git -C wiki diff --cached --stat
 ```
+
+Game pages show the screenshots and a still of each demo loop that links to its video.
 
 Each release's results are kept in the wiki (`releases/<release>.json`), so the next release is
 compared against them. Rerunning `report` for the same release replaces its pages and results.
