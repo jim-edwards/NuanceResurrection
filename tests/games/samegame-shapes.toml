@@ -1,5 +1,7 @@
 name = "SameGame - Shapes"
 file = "extras/VM Labs - NUON (Digital)/SameGame - Shapes (USA).zip"
+kind = "homebrew"
+description = "SameGame, the tile-clearing puzzle, with shaped tiles."
 
 [[shot]]
 name = "boot"
@@ -9,3 +11,9 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+milestone = "title"
+
+[[report]]
+by = "DemoCompatibility.txt in the repository"
+version = "an older version"
+text = "Playable."

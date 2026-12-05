@@ -1,5 +1,7 @@
 name = "Chomp"
 file = "extras/VM Labs - NUON (Digital)/Chomp (USA).zip"
+kind = "homebrew"
+description = "Homebrew game."
 
 [[shot]]
 name = "boot"
@@ -9,3 +11,4 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+milestone = "title"

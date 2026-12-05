@@ -1,5 +1,7 @@
 name = "Crayon Shin-chan 3 (Re-signed)"
 file = "extras/VM Labs - NUON (Digital)/Jjangguneun Monmallyeo 3 - Doraon Jjanggu (Korea) (Re-signed).zip"
+kind = "commercial"
+description = "Crayon Shin-chan 3, a re-signed image of the disc."
 known_issue = "UDF-only ISO: the loader only reads ISO 9660 (the disc dump boots)"
 
 [[shot]]

@@ -1,5 +1,7 @@
 name = "Iron Soldier 3"
 file = "roms/iron soldier 3 (usa).bin"
+kind = "commercial"
+description = "Mech combat game."
 known_issue = "Needs MPEG playback (GameCompatibility.txt)"
 
 [[shot]]
@@ -10,3 +12,8 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+
+[[report]]
+by = "GameCompatibility.txt in the repository"
+version = "an older version"
+text = "Unplayable. Will require MPEG playback, and proper reloading of code, etc."

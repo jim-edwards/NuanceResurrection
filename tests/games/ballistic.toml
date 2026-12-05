@@ -1,5 +1,7 @@
 name = "Ballistic"
 file = "roms/ballistic (usa, europe).bin"
+kind = "commercial"
+description = "Puzzle game: shoot coloured balls into a chain that rolls along a spiral."
 
 [[shot]]
 name = "boot"
@@ -9,3 +11,9 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+milestone = "title"
+
+[[report]]
+by = "GameCompatibility.txt in the repository"
+version = "an older version"
+text = "Close to perfect."

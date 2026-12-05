@@ -1,5 +1,7 @@
 name = "Merlin Racing"
 file = "roms/merlin racing (usa, europe) (Track 01).bin"
+kind = "commercial"
+description = "Racing game."
 
 [[shot]]
 name = "boot"
@@ -8,4 +10,10 @@ not_black = false
 
 [[shot]]
 name = "title"
-frame = 1800
+frame = 1080   # from about 1600 on, the attract race, which differs with timing
+milestone = "title"
+
+[[report]]
+by = "GameCompatibility.txt in the repository"
+version = "an older version"
+text = "Playable, BUT some screen corruption when watching the Adventure intro, and minor gfx glitches during the race. Also some sporadic hangs or crashes (regression??)."

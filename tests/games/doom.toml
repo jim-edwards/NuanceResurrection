@@ -1,5 +1,7 @@
 name = "Doom"
 file = "extras/VM Labs - NUON (Digital)/Doom (Unknown) (Unl).zip"
+kind = "homebrew"
+description = "Doom for NUON."
 known_issue = "Hangs (DemoCompatibility.txt)"
 
 [[shot]]
@@ -10,3 +12,8 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+
+[[report]]
+by = "DemoCompatibility.txt in the repository"
+version = "an older version"
+text = "Original: hangs."

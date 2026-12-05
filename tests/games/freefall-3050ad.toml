@@ -1,5 +1,7 @@
 name = "Freefall 3050 A.D."
 file = "roms/freefall 3050 a.d. (usa, europe).bin"
+kind = "commercial"
+description = "Freefall 3050 A.D."
 known_issue = "Needs MPEG playback (GameCompatibility.txt)"
 
 [[shot]]
@@ -10,3 +12,8 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+
+[[report]]
+by = "GameCompatibility.txt in the repository"
+version = "an older version"
+text = "Unplayable. Will require MPEG playback, and proper reloading of code, etc."
