@@ -1,5 +1,7 @@
 name = "Pac-Man"
 file = "extras/VM Labs - NUON (Digital)/Pac-Man (USA) (Unl).zip"
+kind = "homebrew"
+description = "Pac-Man for NUON."
 
 [[shot]]
 name = "boot"
@@ -9,3 +11,9 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+milestone = "title"
+
+[[report]]
+by = "DemoCompatibility.txt in the repository"
+version = "an older version"
+text = "Close to perfect."

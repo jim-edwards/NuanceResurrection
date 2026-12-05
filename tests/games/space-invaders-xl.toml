@@ -1,5 +1,7 @@
 name = "Space Invaders XL"
 file = "roms/space invaders xl (usa).bin"
+kind = "commercial"
+description = "Space Invaders, updated."
 
 [[shot]]
 name = "boot"
@@ -9,3 +11,9 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+milestone = "title"
+
+[[report]]
+by = "GameCompatibility.txt in the repository"
+version = "an older version"
+text = "Playable."

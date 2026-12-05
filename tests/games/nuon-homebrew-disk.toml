@@ -1,5 +1,7 @@
 name = "NUON Homebrew Disk"
 file = "extras/VM Labs - NUON (Digital)/NUON Homebrew Disk (World) (Unl).zip"
+kind = "homebrew"
+description = "A menu disc with homebrew games: Bomb, Breakout, Chomp, Decaying Orbit, SameGame and more."
 
 [[shot]]
 name = "boot"
@@ -9,3 +11,4 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+milestone = "title"
