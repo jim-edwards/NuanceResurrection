@@ -15,8 +15,10 @@
 #include <cstring>
 #include <ctime>
 #include <string>
+#include <unordered_map>
 #include <vector>
 #include <unistd.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 
 #include "gl_headers.h"
@@ -120,6 +122,9 @@ struct Options
   bool crt = false;
   bool regs = false;
   std::vector<std::string> dumpMem; // ADDR:LEN:FILE
+  std::vector<std::string> disasm;  // MPE:ADDR:COUNT
+  uint64 profileFrom = ~0ull;
+  std::string watch;                // ADDR[:LEN[:FRAME]]
 };
 
 struct ScriptEvent
@@ -176,6 +181,11 @@ static void Usage()
     "  --crt               draw screenshots with the CRT shader\n"
     "  --regs              include the MPE registers in the report\n"
     "  --dump-mem A:L:FILE write L bytes from (hex) address A to FILE at the end\n"
+    "  --disasm M:A:N      disassemble N packets of MPE M from (hex) address A into disasm.txt\n"
+    "  --profile-from N    count where each MPE is from frame N on, into profile.txt, with the\n"
+    "                      code at its 40 most visited addresses and the return addresses (rz)\n"
+    "  --watch A[:L[:F]]   log into watch.txt each change to the L bytes (default 4) at (hex) address A,\n"
+    "                      from frame F on, with where MPE3 is\n"
     "  --wav FILE          save the audio, 16-bit stereo; it starts at frame 0, with silence\n"
     "                      wherever the game played nothing\n"
     "  --video FILE        write every frame as raw RGB, 720x480, top row first (a pipe to ffmpeg:\n"
@@ -211,6 +221,9 @@ static bool ParseArgs(int argc, char *argv[], Options &opt)
     else if (a == "--crt") opt.crt = true;
     else if (a == "--regs") opt.regs = true;
     else if (a == "--dump-mem") { if (!(v = next("ADDR:LEN:FILE"))) return false; opt.dumpMem.push_back(v); }
+    else if (a == "--disasm") { if (!(v = next("MPE:ADDR:COUNT"))) return false; opt.disasm.push_back(v); }
+    else if (a == "--watch") { if (!(v = next("ADDR[:LEN[:FRAME]]"))) return false; opt.watch = v; }
+    else if (a == "--profile-from") { if (!(v = next("a frame"))) return false; opt.profileFrom = strtoull(v, nullptr, 0); }
     else if (a == "--kprintf") { if (!(v = next("a file"))) return false; opt.kprintfFile = v; }
     else if (a == "--bios-dir") { if (!(v = next("a directory"))) return false; opt.biosDir = v; }
     else if (a == "--wav") { if (!(v = next("a file"))) return false; opt.wavFile = v; }
@@ -442,6 +455,14 @@ static bool SaveScreenshot(const std::string &) { return false; }
 static void CloseOffscreenGL() {}
 #endif
 
+// CPU time of the whole process, GL driver threads included, for the performance figures in the report
+static double CpuSeconds()
+{
+  timespec t;
+  clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t);
+  return (double)t.tv_sec + t.tv_nsec * 1e-9;
+}
+
 // The audio as a WAV file whose time line is the emulated one: sample n plays at n / rate seconds after
 // frame 0, as the game produced it. Where the game produced nothing (before it starts its audio, or
 // when it is late with a period) there is silence, so the audio stays in step with the frames
@@ -624,6 +645,9 @@ int main(int argc, char *argv[])
   // The loop of the standalone frontends, except that time is emulated (unless --cycles-per-us 0) and
   // audio is paced at its real period length and drained right away, as nobody listens
   const time_t wallStart = time(nullptr);
+  const double cpuStart = CpuSeconds();
+  const uint64 emulatedStart = useconds_since_start();
+  double captureCpu = 0; // screenshots and video frames, which a game's own speed doesn't include
   uint64 frame = 0, fields = 0, audioFrames = 0;
   uint64 nextFrameUs = useconds_since_start() + FRAME_US;
   uint64 lastTime0 = useconds_since_start(), lastTime1 = lastTime0, lastTime2 = lastTime0, lastTime3 = lastTime0, lastTime4 = lastTime0;
@@ -637,13 +661,62 @@ int main(int argc, char *argv[])
   auto takeShot = [&](const std::string &name) {
     if (!video)
       return;
+    const double t = CpuSeconds();
     const std::string file = opt.outDir + "/" + name + ".png";
     shots.push_back({frame, file, SaveScreenshot(file)});
+    captureCpu += CpuSeconds() - t;
   };
+
+  std::unordered_map<uint32, uint64> profile[4];
+  std::unordered_map<uint32, uint64> profileRz[4]; // return addresses: who called the code running
+
+  // --watch: which code changes some memory, as seen from MPE3. Checked after every emulation loop cycle, so
+  // the address given is where MPE3 got to after the change
+  uint32 watchAddr = 0, watchLen = 0;
+  uint64 watchFrom = 0;
+  std::vector<uint8> watchLast;
+  FILE *watchOut = nullptr;
+  if (!opt.watch.empty())
+  {
+    watchAddr = (uint32)strtoul(opt.watch.c_str(), nullptr, 16);
+    const size_t c1 = opt.watch.find(':'), c2 = opt.watch.find(':', c1 + 1);
+    watchLen = c1 == std::string::npos ? 4 : (uint32)strtoul(opt.watch.c_str() + c1 + 1, nullptr, 0) & ~3u;
+    watchFrom = c2 == std::string::npos ? 0 : strtoull(opt.watch.c_str() + c2 + 1, nullptr, 0);
+    const uint8 *m = (const uint8 *)nuonEnv.GetPointerToMemory(3, watchAddr, false);
+    if (!m || !watchLen || !(watchOut = fopen((opt.outDir + "/watch.txt").c_str(), "w")))
+    {
+      fprintf(stderr, "--watch %s: cannot watch that\n", opt.watch.c_str());
+      watchLen = 0;
+    }
+    else
+      watchLast.assign(m, m + watchLen);
+  }
 
   while (frame < opt.frames && !scriptEnd)
   {
     nuonEnv.ExecuteCycle();
+
+    if (watchLen && frame >= watchFrom)
+    {
+      const uint8 *m = (const uint8 *)nuonEnv.GetPointerToMemory(3, watchAddr, false);
+      if (m && memcmp(m, watchLast.data(), watchLen))
+      {
+        for (uint32 o = 0; o + 4 <= watchLen; o += 4)
+          if (memcmp(m + o, &watchLast[o], 4))
+            fprintf(watchOut, "%llu %08X = %08X, MPE3 at %08X rz %08X r31 %08X\n", (unsigned long long)frame, watchAddr + o,
+              ((uint32)m[o] << 24) | ((uint32)m[o + 1] << 16) | ((uint32)m[o + 2] << 8) | m[o + 3],
+              nuonEnv.mpe[3].pcexec, nuonEnv.mpe[3].rz, nuonEnv.mpe[3].regs[31]);
+        memcpy(watchLast.data(), m, watchLen);
+      }
+    }
+
+    if (frame >= opt.profileFrom)
+      for (int i = 0; i < 4; i++)
+        if (nuonEnv.mpe[i].mpectl & MPECTRL_MPEGO)
+        {
+          profile[i][nuonEnv.mpe[i].pcexec]++;
+          profileRz[i][nuonEnv.mpe[i].rz]++;
+        }
 
     if ((nuonEnv.loopCycles % 500) == 0)
     {
@@ -732,12 +805,14 @@ int main(int argc, char *argv[])
 
         if (videoOut && frame >= opt.videoFrom && frame <= opt.videoTo)
         {
+          const double t = CpuSeconds();
           CapturePicture(picture);
           constexpr size_t row = FB_WIDTH * 3;
           for (int y = 0; y < FB_HEIGHT; y++) // GL rows are bottom-up
             memcpy(&flipped[y * row], &picture[(FB_HEIGHT - 1 - y) * row], row);
           if (fwrite(flipped.data(), 1, flipped.size(), videoOut) == flipped.size())
             videoFrames++;
+          captureCpu += CpuSeconds() - t;
         }
 
         if (opt.shotEvery && (frame % opt.shotEvery) == 0)
@@ -775,6 +850,10 @@ int main(int argc, char *argv[])
     }
   }
   const double wallSeconds = difftime(time(nullptr), wallStart);
+  const double cpuSeconds = CpuSeconds() - cpuStart;
+  const double emulatedSeconds = (useconds_since_start() - emulatedStart) * 1e-6;
+  rusage usage;
+  getrusage(RUSAGE_SELF, &usage);
   wav.Close();
   if (videoOut)
     fclose(videoOut);
@@ -800,6 +879,72 @@ int main(int argc, char *argv[])
       fprintf(stderr, "--dump-mem %s failed\n", d.c_str());
   }
 
+  auto disassemble = [](FILE *f, MPE &m, uint32 address, int count) {
+    char text[2048];
+    for (int n = 0; n < count; n++)
+    {
+      InstructionCacheEntry entry;
+      entry.pcexec = address;
+      m.DecompressPacket(m.GetPointerToMemoryBank(address), entry);
+      text[0] = 0;
+      m.PrintInstructionCachePacket(text, sizeof(text), entry);
+      fprintf(f, "  %08X  %s", address, text);
+      if (!*text || text[strlen(text) - 1] != '\n')
+        fputc('\n', f);
+      if (entry.pcroute <= address)
+        break;
+      address = entry.pcroute; // the next packet in memory
+    }
+  };
+  if (!opt.disasm.empty())
+    if (FILE *f = fopen((opt.outDir + "/disasm.txt").c_str(), "w"))
+    {
+      for (const auto &d : opt.disasm)
+      {
+        const int m = atoi(d.c_str()) & 3;
+        const size_t c = d.find(':', 2);
+        const uint32 addr = (uint32)strtoul(d.c_str() + 2, nullptr, 16);
+        const int count = c == std::string::npos ? 16 : atoi(d.c_str() + c + 1);
+        fprintf(f, "MPE %d at %08X:\n", m, addr);
+        disassemble(f, nuonEnv.mpe[m], addr, count);
+      }
+      fclose(f);
+    }
+  if (opt.profileFrom != ~0ull)
+    if (FILE *f = fopen((opt.outDir + "/profile.txt").c_str(), "w"))
+    {
+      for (int i = 0; i < 4; i++)
+      {
+        std::vector<std::pair<uint64, uint32>> top;
+        uint64 total = 0;
+        for (const auto &e : profile[i])
+        {
+          top.push_back({e.second, e.first});
+          total += e.second;
+        }
+        std::sort(top.rbegin(), top.rend());
+        fprintf(f, "MPE %d: %llu samples at %zu addresses from frame %llu\n", i, (unsigned long long)total, top.size(),
+          (unsigned long long)opt.profileFrom);
+        for (size_t n = 0; n < top.size() && n < 40; n++)
+        {
+          fprintf(f, "%6.2f%%", 100.0 * top[n].first / total);
+          disassemble(f, nuonEnv.mpe[i], top[n].second, 1);
+        }
+        std::vector<std::pair<uint64, uint32>> rz;
+        for (const auto &e : profileRz[i])
+          rz.push_back({e.second, e.first});
+        std::sort(rz.rbegin(), rz.rend());
+        fprintf(f, "MPE %d rz:", i);
+        for (size_t n = 0; n < rz.size() && n < 12; n++)
+          fprintf(f, " %08X %.1f%%", rz[n].second, 100.0 * rz[n].first / total);
+        fprintf(f, "\n");
+      }
+      fclose(f);
+    }
+
+  if (watchOut)
+    fclose(watchOut);
+
   static const char* const resultNames[] = { "done", "usage", "load_failed", "halted", "breakpoint", "timeout", "script_failed" };
   std::string report = "{\n";
   report += "  \"game\": " + JsonString(opt.game) + ",\n";
@@ -818,6 +963,16 @@ int main(int argc, char *argv[])
   if (videoOut)
     report += "  \"video_frames\": " + std::to_string(videoFrames) + ",\n";
   report += "  \"wall_seconds\": " + std::to_string((int)wallSeconds) + ",\n";
+  {
+    // emulation_cpu_seconds leaves out the screenshots and video frames; speed is emulated seconds per
+    // second of it (1 = as fast as a NUON). max_rss_kb is the most memory the process ever had
+    char buf[256];
+    snprintf(buf, sizeof(buf), "  \"perf\": {\"cpu_seconds\": %.3f, \"capture_cpu_seconds\": %.3f, \"emulation_cpu_seconds\": %.3f, "
+      "\"emulated_seconds\": %.3f, \"speed\": %.3f, \"max_rss_kb\": %ld},\n",
+      cpuSeconds, captureCpu, cpuSeconds - captureCpu, emulatedSeconds,
+      cpuSeconds > captureCpu ? emulatedSeconds / (cpuSeconds - captureCpu) : 0.0, (long)usage.ru_maxrss);
+    report += buf;
+  }
   report += "  \"shots\": [";
   for (size_t i = 0; i < shots.size(); i++)
     report += std::string(i ? ", " : "") + "{\"frame\": " + std::to_string(shots[i].frame) + ", \"file\": " + JsonString(shots[i].file) + ", \"ok\": " + (shots[i].ok ? "true" : "false") + "}";
