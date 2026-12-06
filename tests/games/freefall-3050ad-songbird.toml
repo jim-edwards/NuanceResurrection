@@ -1,0 +1,5 @@
+name = "Freefall 3050 A.D. (Songbird reprint)"
+kind = "commercial"
+description = "Songbird Productions' 2022 reprint, Limited and Signature Editions. Replacement discs followed in 2024 for the Toshiba SD2300."
+year = 2022
+# No disc image to test yet: add file = "..." and shots when there is one

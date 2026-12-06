@@ -1,0 +1,4 @@
+name = "Katapila"
+kind = "homebrew"
+description = "On the NUON Homebrew Disk (KATAPILA.COF)."
+# No disc image to test yet: add file = "..." and shots when there is one

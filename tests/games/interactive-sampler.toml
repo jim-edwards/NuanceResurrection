@@ -1,0 +1,4 @@
+name = "Interactive Sampler"
+kind = "sampler"
+description = "The Spring 2000 Interactive Sampler with the 'Spring 2000' text removed."
+# No disc image to test yet: add file = "..." and shots when there is one

@@ -1,0 +1,5 @@
+name = "Interactive Sampler (Spring 2000, VSDA Edition)"
+kind = "sampler"
+description = "VM Labs' NUON demo disc, VSDA edition."
+year = 2000
+# No disc image to test yet: add file = "..." and shots when there is one

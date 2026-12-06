@@ -1,0 +1,9 @@
+name = "The Next Tetris"
+kind = "commercial"
+description = "Sold only with Toshiba players."
+# No disc image to test yet: add file = "..." and shots when there is one
+
+[[report]]
+by = "GameCompatibility.txt in the repository"
+version = "an older version"
+text = "Playable, very distorted music/speech."

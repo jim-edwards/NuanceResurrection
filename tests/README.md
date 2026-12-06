@@ -23,7 +23,8 @@ Games and their screenshots can't go into the repository, so these run against y
 
 ```toml
 name = "Tempest 3000"
-file = "roms/tempest 3000 (usa, europe).bin"   # relative to the games dir; searched for by name if not there
+file = "roms/tempest 3000 (usa, europe).bin"   # relative to the games dir; searched for by name if not there.
+                                               # Without one, the game is listed as not tested
 known_issue = "..."                            # optional: expected to fail, reported as known_issue
 options = ["--no-jit"]                         # optional: extra nuance-cli options
 tolerance = 0.0                                # optional: allowed mean difference from the references (0..1)
@@ -129,7 +130,7 @@ pictures, then narrow the frames down: see `--video` and `--wav` in `nuance-cli 
 Specs also say what the game is, its official status and what people report about it:
 
 ```toml
-kind = "commercial"          # or "homebrew": which table it is listed in
+kind = "commercial"          # or "homebrew", "sampler" (demo discs) or "movie": which table it is listed in
 description = "Jeff Minter's tube shooter, the follow-up to Tempest 2000."
 developer = "..."            # optional
 year = 2000                  # optional

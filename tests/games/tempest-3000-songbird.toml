@@ -1,0 +1,5 @@
+name = "Tempest 3000 (Songbird reprint)"
+kind = "commercial"
+description = "Songbird Productions' 2024 Limited Edition reprint, with Atari; the Songbird logo replaces Hasbro Interactive's."
+year = 2024
+# No disc image to test yet: add file = "..." and shots when there is one

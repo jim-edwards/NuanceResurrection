@@ -1,0 +1,5 @@
+name = "Planet of the Apes"
+kind = "movie"
+description = "20th Century Fox, the 2001 film. A later pressing (UPC 024543028987) fixed a broken link to the NUON features."
+year = 2001
+# No disc image to test yet: add file = "..." and shots when there is one

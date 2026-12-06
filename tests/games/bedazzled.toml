@@ -1,0 +1,4 @@
+name = "Bedazzled"
+kind = "movie"
+description = "20th Century Fox, the 2000 film. The first NUON-enhanced DVD."
+# No disc image to test yet: add file = "..." and shots when there is one

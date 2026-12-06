@@ -1,0 +1,4 @@
+name = "Dr. Dolittle 2"
+kind = "movie"
+description = "20th Century Fox. Also sold in a two-pack with Dr. Dolittle."
+# No disc image to test yet: add file = "..." and shots when there is one

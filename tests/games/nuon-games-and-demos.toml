@@ -1,0 +1,5 @@
+name = "NUON Games + Demos"
+kind = "sampler"
+description = "DragonShadow Industries and NUON-Dome's disc of homebrew games and SDK demos, sold from 2005 (Samsung DVD-N50x)."
+year = 2005
+# No disc image to test yet: add file = "..." and shots when there is one
