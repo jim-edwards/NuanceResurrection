@@ -284,6 +284,7 @@ int main(int argc, char* argv[])
   {
     SetDeterministicTiming(cyclesPerUs);
     frameLoop.stopWhenHalted = false;
+    frameLoop.run = &bRun;
   }
 
   init_supported_CPU_extensions();

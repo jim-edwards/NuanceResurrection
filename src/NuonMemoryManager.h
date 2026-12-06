@@ -14,6 +14,10 @@ public:
   void Free(uint32 address);
   void Init();
 
+  //Save states (SaveState.cpp)
+  void SaveState(StateWriter &w) const;
+  bool LoadState(StateReader &r);
+
 private:
   MemoryManager mainBusMemoryManager;
   MemoryManager otherBusMemoryManager;

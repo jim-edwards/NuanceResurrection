@@ -4,6 +4,9 @@
 #include "basetypes.h"
 #include <cstdint>
 
+class StateWriter;
+class StateReader;
+
 // The emulation loop of nuance-cli, which the Linux standalone also runs to record and play input
 // (--record, --play): emulated time is cut into frames of 1/60 s, and the frontend changes the controller
 // state only between two frames. With deterministic timing (timer.h) a script of input stamped with frame
@@ -39,8 +42,16 @@ public:
   void (*audioOut)(void *ctx, const int16_t *samples, uint32 count, uint64 now, uint32 rate) = nullptr;
   void *audioCtx = nullptr;
 
+  // The frontend's run flag: false once an MPE reached its breakpoint (StopEmulation()), then RunFrame()
+  // returns BREAKPOINT
+  const bool *run = nullptr;
+
   // false: go on while every MPE is stopped (they can wait for an interrupt), as a frontend people play does
   bool stopWhenHalted = true;
+
+  // Save states (SaveState.cpp): where the loop is in emulated time
+  void SaveState(StateWriter &w) const;
+  bool LoadState(StateReader &r);
 
   // Called after each loop iteration's ExecuteCycle(), for nuance-cli's --watch and --profile-from
   void (*afterCycle)(void *ctx) = nullptr;

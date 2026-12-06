@@ -5,7 +5,6 @@
 #include "timer.h"
 
 extern NuonEnvironment nuonEnv;
-extern bool bRun;
 
 void FrameLoop::Start()
 {
@@ -120,7 +119,7 @@ FrameLoop::Result FrameLoop::RunFrame()
     }
 
     Result stop = FRAME;
-    if (!bRun)
+    if (run && !*run)
       stop = BREAKPOINT;
     else if (stopWhenHalted && !((nuonEnv.mpe[0].mpectl | nuonEnv.mpe[1].mpectl | nuonEnv.mpe[2].mpectl | nuonEnv.mpe[3].mpectl) & MPECTRL_MPEGO))
       stop = HALTED;

@@ -8,6 +8,7 @@
 #include <cstring>
 #include "byteswap.h"
 #include "Bios.h"
+#include "SaveState.h"
 #include "mpe.h"
 #include "media.h"
 #include "mpe_alloc.h"
@@ -1027,4 +1028,74 @@ void SpinWait(MPE &mpe)
     result = SwapBytes(status);
 
   *pMediaWaiting = result;
+}
+
+// Save states: the open media files by their names inside the disc (as the disc can be elsewhere when the
+// state is loaded), the pending media requests with their data, and the callback shims' saved context
+void MediaSaveState(StateWriter &w)
+{
+  w.Value(bCallingMediaCallback); w.Value(media_mpe_allocated); w.Value(media_mpe);
+  w.Value(s_cbSavedRz); w.Value(s_cbReturnR0); w.Value(s_cbReturnR1); w.Value(s_cbReturnPending);
+#ifdef MEDIA_ASYNC_CALLBACKS
+  for(int i = 0; i < 4; i++)
+  {
+    w.Value((uint32)s_cbFifo[i].size());
+    for(const PendingMediaCB &cb : s_cbFifo[i])
+    {
+      w.Value(cb.callback); w.Value(cb.cbR0); w.Value(cb.cbR1); w.Value(cb.fireAtCycle); w.Value(cb.destAddr);
+      w.Value((uint32)cb.data.size());
+      w.Bytes(cb.data.data(), cb.data.size());
+    }
+  }
+  w.Value(s_tickCounter); w.Value(s_asyncSavedRegUnion); w.Value(s_asyncSavedPc); w.Value(s_asyncSavedSp); w.Value(s_asyncCbActive);
+#endif
+  const std::string base = nuonEnv.GetDVDBase() ? nuonEnv.GetDVDBase() : "";
+  for(int i = 0; i < (int)(sizeof(fileNameArray) / sizeof(fileNameArray[0])); i++)
+  {
+    const std::string &name = fileNameArray[i];
+    const bool onDisc = (i >= FIRST_DVD_FD) && !base.empty() && name.compare(0, base.size(), base) == 0;
+    w.Value((uint8)onDisc);
+    w.String(onDisc ? name.substr(base.size()) : name);
+    w.Value(fileModeArray[i]);
+  }
+}
+
+bool MediaLoadState(StateReader &r)
+{
+  r.Value(bCallingMediaCallback); r.Value(media_mpe_allocated); r.Value(media_mpe);
+  r.Value(s_cbSavedRz); r.Value(s_cbReturnR0); r.Value(s_cbReturnR1); r.Value(s_cbReturnPending);
+#ifdef MEDIA_ASYNC_CALLBACKS
+  for(int i = 0; i < 4 && r.ok; i++)
+  {
+    uint32 n = 0;
+    r.Value(n);
+    if(n > 65536)
+      return r.Fail("bad media request queue");
+    s_cbFifo[i].clear();
+    for(uint32 j = 0; j < n && r.ok; j++)
+    {
+      PendingMediaCB cb;
+      uint32 size = 0;
+      r.Value(cb.callback); r.Value(cb.cbR0); r.Value(cb.cbR1); r.Value(cb.fireAtCycle); r.Value(cb.destAddr);
+      r.Value(size);
+      if(size > 64u * 1024 * 1024)
+        return r.Fail("bad media request queue");
+      cb.data.resize(size);
+      r.Bytes(cb.data.data(), size);
+      s_cbFifo[i].push_back(std::move(cb));
+    }
+  }
+  r.Value(s_tickCounter); r.Value(s_asyncSavedRegUnion); r.Value(s_asyncSavedPc); r.Value(s_asyncSavedSp); r.Value(s_asyncCbActive);
+#endif
+  const std::string base = nuonEnv.GetDVDBase() ? nuonEnv.GetDVDBase() : "";
+  for(int i = 0; i < (int)(sizeof(fileNameArray) / sizeof(fileNameArray[0])) && r.ok; i++)
+  {
+    uint8 onDisc = 0;
+    std::string name;
+    r.Value(onDisc);
+    r.String(name);
+    r.Value(fileModeArray[i]);
+    fileNameArray[i] = onDisc ? base + name : name;
+  }
+  return r.ok;
 }

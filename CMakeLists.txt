@@ -58,11 +58,10 @@ set_property(TARGET miniaudio_impl PROPERTY POSITION_INDEPENDENT_CODE ON)
 # path share — turning on miniz's archive APIs replaces the older inline
 # external/miniz copy we used to ship.
 set(MINIZ_ARCHIVE_APIS ON CACHE BOOL "" FORCE)
-# nuance-cli (option below) writes its screenshots with miniz's PNG encoder, which needs the deflate API
+# Save states (SaveState.cpp) are deflated with miniz, and nuance-cli (option below) writes its screenshots
+# with miniz's PNG encoder, so the deflate API is on
 option(NUANCE_BUILD_CLI "Also build nuance-cli, the headless test runner (Linux)" OFF)
-if(NUANCE_BUILD_CLI)
-    set(MINIZ_DEFLATE_APIS ON CACHE BOOL "" FORCE)
-endif()
+set(MINIZ_DEFLATE_APIS ON CACHE BOOL "" FORCE)
 set(MINIZ_STDIO        ON CACHE BOOL "" FORCE)
 set(WITH_LZMA_ASM      OFF CACHE BOOL "" FORCE)  # avoid MASM/arm64 asm path
 set(BUILD_SHARED_LIBS  OFF CACHE BOOL "" FORCE)
@@ -214,6 +213,7 @@ set(NUANCE_SOURCES
     src/nuonrom.cpp
     src/OverlayManager.cpp
     src/PageMap.cpp
+    src/SaveState.cpp
     src/PatchManager.cpp
     src/pe_loader.cpp
     src/PerformanceTimer.cpp

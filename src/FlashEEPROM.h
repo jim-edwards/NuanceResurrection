@@ -3,6 +3,9 @@
 
 #include "basetypes.h"
 
+class StateWriter;
+class StateReader;
+
 //16 Mbit = 2 MByte
 #define DEFAULT_EEPROM_SIZE (2 * 1024 * 1024)
 #define DEFAULT_NUM_SECTORS (39)
@@ -94,6 +97,10 @@ public:
   //File functions
   void LoadFromFile(const char * const fileName);
   void SaveToFile(const char * const fileName);
+
+  //Save states (SaveState.cpp)
+  void SaveState(StateWriter &w) const;
+  bool LoadState(StateReader &r);
 
 private:
   char saveFileName[1024] = {};

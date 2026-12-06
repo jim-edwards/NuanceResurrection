@@ -634,6 +634,7 @@ int main(int argc, char *argv[])
       a.wav.Add(samples, count, now, rate);
     }
   } audioSink{wav, audioFrames};
+  loop.run = &bRun;
   loop.audioOut = AudioSink::Out;
   loop.audioCtx = &audioSink;
 

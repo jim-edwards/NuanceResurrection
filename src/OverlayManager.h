@@ -43,6 +43,13 @@ public:
     return numOverlays;
   }
 
+  // Forgets the overlays seen so far, for code caches that were emptied (a save state was loaded)
+  void Reset()
+  {
+    numOverlays = 0;
+    overlayLRU.clear();
+  }
+
   void SetOverlayBufferAndLength(const uint32* const buffer, const uint32 len)
   {
     overlayBuffer = buffer;

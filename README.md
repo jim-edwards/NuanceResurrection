@@ -362,6 +362,21 @@ The emulator cannot currently execute instructions out of ROM.  Please note that
 is not perfect and can cause corrupted bytes to be output in a repetitive fashion when running the
 Samsung BIOS update program.
 
+## Save states
+
+A save state holds the whole emulated machine: the MPEs' registers and memory, main and system RAM,
+the flash, the BIOS's memory allocator, pending media requests and open files, the video setup, and
+the comm bus and timing state. It doesn't hold the game's disc, so load the game first, from
+wherever it is, then the state; the Linux standalone, `nuance-cli` and the libretro core read each
+other's states (Windows doesn't save them yet). A state of another version of Nuance is refused
+rather than loaded wrong.
+
+The JIT's code caches aren't saved, and as the JIT compiles a packet only after running it a few
+times, what they hold changes how fast the emulated time goes. So loading a state empties them, and
+so does saving one to a file: a run that goes on after a save is then exactly the run that starts
+from that state, which is what makes them useful with input scripts and tests (without the JIT a
+save changes nothing). In the libretro core a save leaves them alone, as frontends save often there.
+
 ## Headless runner (nuance-cli)
 
 `nuance-cli` runs a program without any window, sound device or input, for automated testing. It is
