@@ -4,6 +4,7 @@
   instructiontest  run instructiontest.cof and read pass/fail off its screen
   run              run the game test specs in tests/games/*.toml against a build
   compare          compare two `run` results frame by frame, with an HTML report
+  bench            measure how fast each game runs and how much memory it takes, against a baseline
   report           turn a `run` result into compatibility pages for a GitHub wiki
 """
 import argparse
@@ -13,7 +14,9 @@ import html
 import json
 import math
 import os
+import platform
 import re
+import statistics
 import shutil
 import struct
 import subprocess
@@ -298,7 +301,8 @@ def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout,
     report = run_cli(cli, game, out, frames, script, extra, timeout and max(timeout, frames / 15))  # long demo runs
     if ff:
         finish_demo_capture(out, ff)
-    res["report"] = {k: report.get(k) for k in ("result", "frames", "video_fields", "audio_frames", "exit_code", "wall")}
+    res["report"] = {k: report.get(k) for k in ("result", "frames", "video_fields", "audio_frames", "exit_code", "wall",
+                                                "perf")}
     if report.get("result") not in ("done", None) or report["exit_code"] not in (0,):
         res["status"] = "fail"
         code = report["exit_code"]
@@ -689,6 +693,115 @@ def cmd_compare(args):
     return 1 if differing or missing else 0
 
 
+# --- performance ----------------------------------------------------------------------------------
+#
+# Each game runs on its own, the same number of frames, a few times over and without GL (whose driver
+# would add a couple of hundred MB of its own). nuance-cli measures the CPU time its emulation took
+# and the most memory it had. Speed is emulated
+# seconds per CPU second, so a NUON's own speed is 1 and higher is better. The median of the runs counts;
+# their spread says how much of a change is noise. Figures only compare between runs on the same machine.
+
+BENCH_SLOWER = 0.05   # flagged when a game is this much slower ...
+BENCH_MEMORY = 0.10   # ... or takes this much more memory than in the baseline
+
+
+def bench_host():
+    cpu = next((l.split(":", 1)[1].strip() for l in Path("/proc/cpuinfo").read_text().splitlines()
+                if l.startswith("model name")), platform.processor()) if Path("/proc/cpuinfo").exists() \
+        else platform.processor()
+    return f"{cpu}, {platform.system()} {platform.release()}"
+
+
+def bench_game(spec, cli, games_dir, out, frames, repeat, cli_args=()):
+    game = locate_game(games_dir, spec["file"])
+    if not game:
+        return {"name": spec.get("name", spec["id"]), "result": "missing"}
+    out.mkdir(parents=True, exist_ok=True)
+    if game.suffix.lower() == ".bin":
+        link = out / (spec["id"] + ".iso")
+        if link.is_symlink() or link.exists():
+            link.unlink()
+        link.symlink_to(game)
+        game = link
+    script = None
+    if spec.get("script"):  # the input the game gets in its test run, so it does the same here
+        script = out / "script.txt"
+        script.write_text(spec["script"] + "\n")
+    runs = []
+    for n in range(repeat):
+        report = run_cli(cli, game, out / f"run{n + 1}", frames, script,
+                         ["--no-video"] + spec.get("options", []) + list(cli_args))
+        if report.get("result") != "done" or not report.get("perf"):
+            return {"name": spec.get("name", spec["id"]), "result": report.get("result") or f"exit {report['exit_code']}"}
+        runs.append(report["perf"])
+    speeds = [r["speed"] for r in runs]
+    speed = statistics.median(speeds)
+    return {"name": spec.get("name", spec["id"]), "result": "done", "frames": frames, "runs": len(runs),
+            "speed": round(speed, 4), "spread": round((max(speeds) - min(speeds)) / speed, 4),
+            "cpu_seconds": round(statistics.median(r["emulation_cpu_seconds"] for r in runs), 3),
+            "max_rss_kb": max(r["max_rss_kb"] for r in runs)}
+
+
+def bench_changes(now, before, slower=BENCH_SLOWER, memory=BENCH_MEMORY):
+    """{game id: (speed change, memory change, flags)} for the games measured in both. A slowdown counts
+    when it is more than `slower` and more than the two runs' spreads together."""
+    out = {}
+    for i, g in now.get("games", {}).items():
+        b = before.get("games", {}).get(i)
+        if g.get("result", "done") != "done" or not b or b.get("result", "done") != "done":  # releases keep only done ones
+            continue
+        speed = g["speed"] / b["speed"] - 1
+        mem = g["max_rss_kb"] / b["max_rss_kb"] - 1
+        flags = []
+        if -speed > max(slower, g["spread"] + b["spread"]):
+            flags.append("slower")
+        if mem > memory:
+            flags.append("more memory")
+        out[i] = (speed, mem, flags)
+    return out
+
+
+def cmd_bench(args):
+    cli = find_cli(args.cli)
+    games_dir = Path(args.games_dir or os.environ.get("NUANCE_GAMES_DIR", "")).expanduser()
+    if not games_dir.is_dir():
+        sys.exit("where are the games? pass --games-dir or set NUANCE_GAMES_DIR")
+    out_root = Path(args.out or REPO / "test-results" / ("bench-" + time.strftime("%Y%m%d-%H%M%S"))).resolve()
+    out_root.mkdir(parents=True, exist_ok=True)
+    specs = [s for s in load_specs(args.filter) if s.get("bench", True)]
+    baseline = json.loads(Path(args.baseline).read_text()) if args.baseline else None
+    result = {"cli": cli, "host": bench_host(), "date": time.strftime("%Y-%m-%d"), "frames": args.frames,
+              "repeat": args.repeat, "games": {}}
+    print(f"{len(specs)} games, {args.frames} frames x {args.repeat}, {cli}, results in {out_root}", flush=True)
+    if baseline and baseline.get("host") != result["host"]:
+        print(f"note: the baseline was measured on another machine ({baseline.get('host')})")
+    for s in specs:
+        g = bench_game(s, cli, games_dir, out_root / s["id"], args.frames, args.repeat, args.cli_args.split())
+        result["games"][s["id"]] = g
+        if g["result"] == "done":
+            print(f"  {g['speed']:6.3f}x  ±{g['spread']:5.1%}  {g['max_rss_kb'] / 1024:6.0f} MB  {g['name']}", flush=True)
+        else:
+            print(f"  {'-':>7s}  {g['result']:>14s}  {g['name']}", flush=True)
+    (out_root / "bench.json").write_text(json.dumps(result, indent=1) + "\n")
+    print(f"wrote {out_root / 'bench.json'}")
+    if not baseline:
+        return 0
+    changes = bench_changes(result, baseline, args.slower, args.memory)
+    flagged = {i: c for i, c in changes.items() if c[2]}
+    for i, (speed, mem, flags) in sorted(changes.items(), key=lambda kv: kv[1][0]):
+        print(f"  {speed:+7.1%} speed  {mem:+7.1%} memory  {result['games'][i]['name']}"
+              + (f"  <- {', '.join(flags)}" if flags else ""))
+    if changes:
+        print(f"overall speed {geomean(1 + c[0] for c in changes.values()) - 1:+.1%} against the baseline")
+    print(f"{len(flagged)} of {len(changes)} games regressed" if flagged else "no regressions")
+    return 1 if flagged else 0
+
+
+def geomean(values):
+    values = list(values)
+    return math.exp(sum(math.log(v) for v in values) / len(values)) if values else 1.0
+
+
 # --- compatibility pages for a GitHub wiki ---------------------------------------------------------
 #
 # The wiki is a git repository (<repo>.wiki.git). `report` writes into a clone of it:
@@ -817,6 +930,20 @@ def demo_name(name, d):
     return md(name) + (" ⚠️" if d.get("problems") or d.get("known_issue") else "")
 
 
+def perf_summary(perf, before, changes, results):
+    """A few lines on the release's performance against the one it is compared with."""
+    if not before:
+        return ["The first release measured on this machine; there is nothing to compare with yet.", ""]
+    lines = [f"Against **{md(before['release'])}** on the same machine: overall speed "
+             f"{geomean(1 + c[0] for c in changes.values()) - 1:+.1%} (geometric mean over {len(changes)} games).", ""]
+    flagged = sorted((i for i, c in changes.items() if c[2]), key=lambda i: changes[i][0])
+    for i in flagged:
+        name = results[i]["name"] if i in results else i
+        speed, mem, flags = changes[i]
+        lines.append(f"- ⚠️ [{md(name)}]({page_link(name)}): {', '.join(flags)} ({speed:+.1%} speed, {mem:+.1%} memory)")
+    return lines + ([""] if flagged else ["No game got slower or bigger beyond the noise.", ""])
+
+
 def demo_line(d):
     """A demo's comparison with its reference, for the tables."""
     if d.get("video_match") is None:
@@ -841,17 +968,26 @@ def cmd_report(args):
             r["reached"] = with_demos(screens, r["demos"], specs[i])
     slug = release_slug(args.release)
     date = args.date or time.strftime("%Y-%m-%d")
+    bench_file = Path(args.bench) if args.bench else run_root / "bench.json"
+    bench = json.loads(bench_file.read_text()) if bench_file.exists() else None
+    perf = bench and {"host": bench["host"], "frames": bench["frames"], "repeat": bench["repeat"],
+                      "games": {i: {k: g[k] for k in ("speed", "spread", "max_rss_kb")}
+                                for i, g in bench["games"].items() if g.get("result") == "done"}}
 
     (wiki / "releases").mkdir(parents=True, exist_ok=True)
     (wiki / "releases" / f"{slug}.json").write_text(json.dumps({
         "release": args.release, "slug": slug, "commit": args.commit, "date": date,
         "games": {i: {"name": r["name"], "reached": r.get("reached", r["status"]),
                       "demos": {d["name"]: demo_summary(d) for d in r.get("demos", [])}}
-                  for i, r in results.items()}}, indent=1) + "\n")
+                  for i, r in results.items()}, **({"perf": perf} if perf else {})}, indent=1) + "\n")
     history = sorted((json.loads(f.read_text()) for f in (wiki / "releases").glob("*.json")),
                      key=lambda h: (h["date"], h["release"]))
     mine = next(i for i, h in enumerate(history) if h["slug"] == slug)
     previous = history[mine - 1] if mine > 0 else None
+    # the last earlier release measured on the same machine, as figures from another don't compare
+    perf_before = next((h for h in reversed(history[:mine]) if perf and h.get("perf", {}).get("host") == perf["host"]),
+                       None)
+    perf_changes = bench_changes(perf, perf_before["perf"]) if perf_before else {}
 
     print(f"{len(results)} games, release {args.release}, previous {previous['release'] if previous else 'none'}")
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
@@ -948,7 +1084,36 @@ def cmd_report(args):
                 rel.append(f"| [{md(results[i]['name'])}]({page_link(results[i]['name'])}) | {demo_name(d['name'], d)} | "
                            f"{pic} | {sound} | {timing} |")
         rel.append("")
+    if perf:
+        rel += ["## Performance", ""] + perf_summary(perf, perf_before, perf_changes, results) + [
+                "[All figures](Performance)", ""]
     write_page(release_page, rel)
+
+    if perf:
+        def mb(kb):
+            return f"{kb / 1024:.0f} MB"
+        lines = [f"How fast each game runs in **{md(args.release)}** and how much memory it takes, measured on "
+                 f"{md(perf['host'])}.", "",
+                 f"- **Speed** is emulated time per second of CPU time over the first {perf['frames']} frames "
+                 f"({clock(perf['frames'])}), the median of {perf['repeat']} runs: 1× is as fast as a NUON, higher "
+                 "is faster. ± is how far apart the runs were, which is about how much of a change is noise.",
+                 "- **Memory** is the most the emulator process took, without the graphics driver.",
+                 f"- ⚠️ marks a game more than {BENCH_SLOWER:.0%} slower (and more than the noise), or taking more than "
+                 f"{BENCH_MEMORY:.0%} more memory, than in the release compared with.", ""]
+        lines += perf_summary(perf, perf_before, perf_changes, results)
+        since = f" | Since {md(perf_before['release'])} | |" if perf_before else " |"
+        lines += ["| Game | Speed | Memory" + since, "|---|---|---|" + ("---|---|" if perf_before else "")]
+        for i in sorted(perf["games"], key=lambda i: results.get(i, {}).get("name", i).lower()):
+            g = perf["games"][i]
+            name = results[i]["name"] if i in results else i
+            row = f"| [{md(name)}]({page_link(name)}) | {g['speed']:.2f}× ±{g['spread']:.0%} | {mb(g['max_rss_kb'])} |"
+            if perf_before:
+                c = perf_changes.get(i)
+                row += (f" {c[0]:+.1%} speed, {c[1]:+.1%} memory | {'⚠️ ' + ', '.join(c[2]) if c[2] else ''} |"
+                        if c else " new | |")
+            lines.append(row)
+        lines.append("")
+        write_page("Performance", lines)
 
     # a page per game
     for i, r in results.items():
@@ -997,14 +1162,16 @@ def cmd_report(args):
                        [p for d in r.get("demos", []) for p in d["problems"]] + \
                        ([r["demo_error"]] if r.get("demo_error") else [])
             lines += [f"- {md(p)}" for p in problems] + ([""] if problems else [])
-        lines += ["## History", "", "| Release | Tested on | Tested | Demo loops alike |", "|---|---|---|---|"]
+        lines += ["## History", "", "| Release | Tested on | Tested | Demo loops alike | Speed |", "|---|---|---|---|---|"]
         for h in reversed(history):
             g = h["games"].get(i)
             if g:
                 ds = list((g.get("demos") or {}).values())
                 alike = f"{sum(1 for d in ds if d.get('reached'))} of {len(ds)}" if ds else "–"
+                p = h.get("perf", {}).get("games", {}).get(i)
+                speed = f"{p['speed']:.2f}×" if p else "–"
                 lines.append(f"| [{md(h['release'])}](Release-{h['slug']}) | {h['date']} | {status_text(g['reached'])} | "
-                             f"{alike} |")
+                             f"{alike} | {speed} |")
         lines.append("")
         if spec.get("report"):
             lines += ["## Reports", ""]
@@ -1020,7 +1187,8 @@ def cmd_report(args):
         write_page(page_name(r["name"]), lines)
 
     releases = " · ".join(f"[{md(h['release'])}](Release-{h['slug']})" for h in reversed(history))
-    (wiki / "_Sidebar.md").write_text(f"**[Compatibility](Compatibility)**\n\nReleases: {releases}\n")
+    perf_link = "\n\n**[Performance](Performance)**" if perf or (wiki / "Performance.md").exists() else ""
+    (wiki / "_Sidebar.md").write_text(f"**[Compatibility](Compatibility)**{perf_link}\n\nReleases: {releases}\n")
     if not (wiki / "Home.md").exists():
         (wiki / "Home.md").write_text("See [Compatibility](Compatibility) for how each game runs, and the release "
                                       "pages for what changed.\n")
@@ -1079,8 +1247,22 @@ def main():
     rep.add_argument("--media-url", help="... served from this URL")
     rep.add_argument("--repo-url", help="for commit links, e.g. https://github.com/<owner>/<repo>")
     rep.add_argument("--spec-url", help="where the specs are browsed, for links from the game pages")
+    rep.add_argument("--bench", help="a `bench` result for the Performance page, default: <run>/bench.json")
     rep.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     rep.set_defaults(func=cmd_report)
+
+    bench = sub.add_parser("bench", help="measure each game's speed and memory, against a baseline if given")
+    bench.add_argument("--cli")
+    bench.add_argument("--games-dir", help="default: $NUANCE_GAMES_DIR")
+    bench.add_argument("--out", help="default: test-results/bench-<timestamp>")
+    bench.add_argument("--filter", help="regex on spec id and name")
+    bench.add_argument("--frames", type=int, default=1200, help="frames per run (60 a second)")
+    bench.add_argument("--repeat", type=int, default=3, help="runs per game; the median counts")
+    bench.add_argument("--baseline", help="an earlier bench.json to compare with; exits 1 on a regression")
+    bench.add_argument("--slower", type=float, default=BENCH_SLOWER, help="slowdown that counts, default 0.05")
+    bench.add_argument("--memory", type=float, default=BENCH_MEMORY, help="memory growth that counts, default 0.10")
+    bench.add_argument("--cli-args", default="", help="more nuance-cli options for every game")
+    bench.set_defaults(func=cmd_bench)
 
     args = p.parse_args()
     sys.exit(args.func(args))
