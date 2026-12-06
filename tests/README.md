@@ -182,6 +182,24 @@ python3 tests/nuance_test.py compare /tmp/base /tmp/new    # report in /tmp/new/
 Since runs are deterministic, any difference comes from the change (or from what it changed about
 timing: a JIT fix that makes a block run faster still shifts everything after it).
 
+## Performance
+
+`bench` runs each game on its own for the same number of frames (`--frames`, default 1200), a few times
+over (`--repeat`, default 3), without GL, and records the median speed, how far apart the runs were and
+the most memory the emulator took. Speed is emulated time per second of CPU time, so it doesn't depend
+on how long the run waited for anything; 1 is a NUON's own speed. With `--baseline` it compares against
+an earlier `bench.json` and exits 1 if a game got more than 5% slower (and more than the noise) or took
+more than 10% more memory:
+
+```bash
+python3 tests/nuance_test.py bench --cli base/nuance-cli --out /tmp/base-bench
+python3 tests/nuance_test.py bench --cli new/nuance-cli --baseline /tmp/base-bench/bench.json
+```
+
+Figures only compare between runs on the same machine, with nothing else busy. `report --bench FILE`
+(or a `bench.json` in the run directory) adds a Performance page to the wiki, a section on the release
+page against the last release measured on the same machine, and a speed column to each game's history.
+
 ## Writing a spec
 
 Start from a copy of a similar spec, run it with `--generate --filter <game>` and look at the
