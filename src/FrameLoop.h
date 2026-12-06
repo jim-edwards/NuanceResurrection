@@ -39,6 +39,9 @@ public:
   void (*audioOut)(void *ctx, const int16_t *samples, uint32 count, uint64 now, uint32 rate) = nullptr;
   void *audioCtx = nullptr;
 
+  // false: go on while every MPE is stopped (they can wait for an interrupt), as a frontend people play does
+  bool stopWhenHalted = true;
+
   // Called after each loop iteration's ExecuteCycle(), for nuance-cli's --watch and --profile-from
   void (*afterCycle)(void *ctx) = nullptr;
   void *afterCycleCtx = nullptr;

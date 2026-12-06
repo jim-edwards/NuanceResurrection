@@ -130,7 +130,7 @@ FrameLoop::Result FrameLoop::RunFrame()
     Result stop = FRAME;
     if (!bRun)
       stop = BREAKPOINT;
-    else if (!((nuonEnv.mpe[0].mpectl | nuonEnv.mpe[1].mpectl | nuonEnv.mpe[2].mpectl | nuonEnv.mpe[3].mpectl) & MPECTRL_MPEGO))
+    else if (stopWhenHalted && !((nuonEnv.mpe[0].mpectl | nuonEnv.mpe[1].mpectl | nuonEnv.mpe[2].mpectl | nuonEnv.mpe[3].mpectl) & MPECTRL_MPEGO))
       stop = HALTED;
 
     if (newFrame)

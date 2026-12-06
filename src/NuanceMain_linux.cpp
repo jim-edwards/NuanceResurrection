@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <vector>
 #include <GL/glew.h>
@@ -29,6 +30,9 @@
 #include "Bios.h"
 #include "NuanceUI.h"
 #include "archive.h"
+#include "FrameLoop.h"
+#include "InputManager.h"
+#include "InputScript.h"
 #include "liveaudio.h"
 
 NuonEnvironment nuonEnv;
@@ -113,51 +117,76 @@ bool OnDisplayResize(uint16 width, uint16 height)
   return false;
 }
 
-// --record FILE: the controller input as a nuance-cli script (see README.md), a line whenever the held
-// buttons change, stamped with the video fields since the game was loaded. Print Screen adds a shot line
-static FILE* recordFile = nullptr;
-static uint64 recordFields = 0;
-static uint16 recordButtons = 0;
+// --record FILE / --play FILE: run nuance-cli's frame loop (FrameLoop.h) with deterministic timing, paced to
+// real time, and write the controller 1 input played as a script (InputScript.h), or play one. The input
+// changes only between frames, so a recording plays back the same in nuance-cli (with the same
+// --cycles-per-us and JIT setting). Print Screen adds a shot line to a recording. A recording or playback
+// covers the game given on the command line; loading another one ends it
+static bool frameMode = false;
+static FrameLoop frameLoop;
+static ScriptRecorder recorder;
+static ScriptPlayer player;
+static bool playing = false;
+static uint16 liveButtons = 0; // controller 1 as the player holds it, for the next frame
 static uint32 recordShots = 0;
-
-static void RecordButtons(const uint16 buttons)
-{
-  static const struct { const char* name; uint16 bits; } names[] = {
-    {"UP", CTRLR_DPAD_UP}, {"DOWN", CTRLR_DPAD_DOWN}, {"LEFT", CTRLR_DPAD_LEFT}, {"RIGHT", CTRLR_DPAD_RIGHT},
-    {"A", CTRLR_BUTTON_A}, {"B", CTRLR_BUTTON_B}, {"START", CTRLR_BUTTON_START}, {"NUON", CTRLR_BUTTON_NUON},
-    {"L", CTRLR_BUTTON_L}, {"R", CTRLR_BUTTON_R},
-    {"C_UP", CTRLR_BUTTON_C_UP}, {"C_DOWN", CTRLR_BUTTON_C_DOWN}, {"C_LEFT", CTRLR_BUTTON_C_LEFT}, {"C_RIGHT", CTRLR_BUTTON_C_RIGHT},
-  };
-  for (const char* cmd : {"release", "hold"})
-  {
-    const uint16 changed = (cmd[0] == 'h') ? (buttons & ~recordButtons) : (recordButtons & ~buttons);
-    if (!changed)
-      continue;
-    fprintf(recordFile, "%llu %s", (unsigned long long)recordFields, cmd);
-    for (const auto& n : names)
-      if (changed & n.bits)
-        fprintf(recordFile, " %s", n.name);
-    fprintf(recordFile, "\n");
-  }
-  fflush(recordFile);
-  recordButtons = buttons;
-}
 
 void RecordShotMarker()
 {
-  if (!recordFile)
+  if (!recorder.IsOpen())
     return;
-  fprintf(recordFile, "%llu shot shot%u\n", (unsigned long long)recordFields, ++recordShots);
-  fflush(recordFile);
-  fprintf(stderr, "recorded shot%u at field %llu\n", recordShots, (unsigned long long)recordFields);
+  const std::string name = "shot" + std::to_string(++recordShots);
+  recorder.Shot(frameLoop.frame, name);
+  fprintf(stderr, "recorded %s at frame %llu\n", name.c_str(), (unsigned long long)frameLoop.frame);
 }
 
 static void ApplyControllerState(const unsigned int controllerIdx, const uint16 buttons)
 {
+  if (frameMode)
+  {
+    if (controllerIdx == 1) // nuance-cli plays controller 1; FrameInput() hands it to the game
+      liveButtons = buttons;
+    return;
+  }
   if (controller)
+  {
     controller[controllerIdx].buttons = SwapBytes(buttons);
-  if (recordFile && controllerIdx == 1 && buttons != recordButtons) // nuance-cli plays controller 1
-    RecordButtons(buttons);
+    controller[controllerIdx].d1.xAxis = g_joyAnalogX;
+    controller[controllerIdx].d2.yAxis = g_joyAnalogY;
+  }
+}
+
+// Controller 1 for the frame that begins now
+static void FrameInput()
+{
+  if (playing)
+  {
+    const bool more = player.Frame(frameLoop.frame, [](const std::string &name) {
+      fprintf(stderr, "frame %llu: shot %s\n", (unsigned long long)frameLoop.frame, name.c_str());
+    });
+    if (controller)
+      player.Apply(controller[1]);
+    if (!more || player.Done())
+    {
+      fprintf(stderr, "frame %llu: end of the script, your controller from the next frame on\n", (unsigned long long)frameLoop.frame);
+      playing = false;
+    }
+    return;
+  }
+  const int8 x = g_joyAnalogX, y = g_joyAnalogY;
+  recorder.Frame(frameLoop.frame, liveButtons, x, y);
+  if (controller)
+  {
+    controller[1].buttons = SwapBytes(liveButtons);
+    controller[1].d1.xAxis = x;
+    controller[1].d2.yAxis = y;
+  }
+}
+
+static uint64 HostMicroseconds()
+{
+  timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (uint64)ts.tv_sec * 1000000ull + (uint64)ts.tv_nsec / 1000;
 }
 
 static void Run()
@@ -186,10 +215,21 @@ bool Load(const char* file)
 
   static bool s_loadedOnce = false;
   if (s_loadedOnce)
+  {
     nuonEnv.ResetForReload();
-  if (recordFile && s_loadedOnce)
-    fprintf(recordFile, "# loaded %s: the frames below start again from 0\n", file);
-  recordFields = 0;
+    // A reload doesn't start from scratch like the command line does, so it wouldn't play back the same
+    if (recorder.IsOpen())
+    {
+      recorder.Comment(std::string("loaded ") + file + ": recording stopped");
+      recorder.Close();
+      fprintf(stderr, "recording stopped: it covers the game given on the command line\n");
+    }
+    if (playing)
+    {
+      playing = false;
+      fprintf(stderr, "playback stopped: it covers the game given on the command line\n");
+    }
+  }
 
   // Try loading as NUONROM-DISK/Bles first, then as raw COFF
   bool bSuccess = nuonEnv.mpe[3].LoadNuonRomFile(actualFile.c_str());
@@ -207,6 +247,8 @@ bool Load(const char* file)
     nuonEnv.mpe[3].Go();
     s_loadedOnce = true;
     Run();
+    if (frameMode)
+      frameLoop.Start();
     return true;
   }
   return false;
@@ -219,12 +261,54 @@ int main(int argc, char* argv[])
   asmjit_selftest();
 #endif
 
+  const char* game = nullptr;
+  const char* recordPath = nullptr;
+  const char* playPath = nullptr;
+  uint32 cyclesPerUs = 20;
+  bool noJit = false;
+  for (int i = 1; i < argc; i++)
+  {
+    if (!strcmp(argv[i], "--record") && i + 1 < argc)
+      recordPath = argv[++i];
+    else if (!strcmp(argv[i], "--play") && i + 1 < argc)
+      playPath = argv[++i];
+    else if (!strcmp(argv[i], "--cycles-per-us") && i + 1 < argc)
+      cyclesPerUs = (uint32)strtoul(argv[++i], nullptr, 0);
+    else if (!strcmp(argv[i], "--no-jit"))
+      noJit = true;
+    else
+      game = argv[i];
+  }
+  frameMode = (recordPath || playPath) && game;
+  if (frameMode)
+  {
+    SetDeterministicTiming(cyclesPerUs);
+    frameLoop.stopWhenHalted = false;
+  }
+
   init_supported_CPU_extensions();
 
   GenerateMirrorLookupTable();
   GenerateSaturateColorTables();
 
   nuonEnv.Init();
+  if (noJit)
+    nuonEnv.compilerOptions.bAllowCompile = false;
+
+  if (frameMode && playPath)
+  {
+    if (!LoadInputScript(playPath, player.events))
+      return 1;
+    playing = true;
+  }
+  if (frameMode && recordPath && !playing)
+  {
+    if (!recorder.Open(recordPath, game))
+      fprintf(stderr, "Cannot write %s\n", recordPath);
+    else
+      recorder.Comment("nuance-cli --cycles-per-us " + std::to_string(cyclesPerUs) +
+        (nuonEnv.compilerOptions.bAllowCompile ? "" : " --no-jit") + " plays it the same way");
+  }
 
   display.applyControllerState = ApplyControllerState;
   display.resizeHandler = OnDisplayResize;
@@ -236,31 +320,61 @@ int main(int argc, char* argv[])
   // Initialize OpenGL viewport
   OnDisplayResize(display.clientWidth, display.clientHeight);
 
-  const char* game = nullptr;
-  for (int i = 1; i < argc; i++)
-  {
-    if (!strcmp(argv[i], "--record") && i + 1 < argc)
-    {
-      recordFile = fopen(argv[++i], "w");
-      if (!recordFile)
-        fprintf(stderr, "Cannot write %s\n", argv[i]);
-    }
-    else
-      game = argv[i];
-  }
-  if (recordFile)
-    fprintf(recordFile, "# recorded by nuance%s%s: <frame> = video fields since load\n", game ? " from " : "", game ? game : "");
-
   if (game) {
     if (Load(game))
       load4firsttime = false;
   } else {
-    printf("Usage: nuance [--record script.txt] <rom_file>\n");
+    printf("Usage: nuance [--record script.txt | --play script.txt] [--cycles-per-us N] [--no-jit] <rom_file>\n");
     printf("  Supported formats: .run, .cd, .nuon, .cof, .iso, .img, .zip, .7z, .chd\n");
   }
 
   nuonEnv.videoDisplayCycleCount = 0;
   nuonEnv.MPE3wait_fieldCounter = 0;
+
+  // Frame mode: one frame at a time, at most at real time (slower if the host can't keep up)
+  uint64 paceStart = HostMicroseconds(), paceFrame = 0, shownFields = 0;
+  uint64 titleTime = paceStart, titleCycles = nuonEnv.loopCycles, titleFields = 0;
+  int titleKcs = 0, titleFps = 0;
+  while (frameMode && !bQuit)
+  {
+    display.MessagePump();
+    if (!bRun)
+    {
+      OnDisplayPaint(0, 0);
+      usleep(16000);
+      paceStart = HostMicroseconds();
+      paceFrame = frameLoop.frame;
+      continue;
+    }
+    if (frameLoop.RunFrame() != FrameLoop::FRAME)
+      continue; // a breakpoint stopped it (bRun is false now)
+    FrameInput();
+
+    if (frameLoop.fields != shownFields)
+    {
+      shownFields = frameLoop.fields;
+      const uint64 t = HostMicroseconds();
+      if (t - titleTime >= 1000000)
+      {
+        titleKcs = (int)((nuonEnv.loopCycles - titleCycles) * 1000 / (t - titleTime));
+        titleFps = (int)((frameLoop.fields - titleFields) * 1000000 / (t - titleTime));
+        titleTime = t;
+        titleCycles = nuonEnv.loopCycles;
+        titleFields = frameLoop.fields;
+      }
+      NuanceUI_UpdateTitle(titleKcs, titleFps);
+      OnDisplayPaint(0, 0);
+    }
+
+    const uint64 target = paceStart + (frameLoop.frame - paceFrame) * FrameLoop::FRAME_US, now = HostMicroseconds();
+    if (now < target)
+      usleep((useconds_t)(target - now));
+    else if (now - target > 100000) // behind by more than a few frames: don't rush to catch up
+    {
+      paceStart = now;
+      paceFrame = frameLoop.frame;
+    }
+  }
 
   while (!bQuit)
   {
@@ -349,7 +463,6 @@ int main(int argc, char* argv[])
       NuanceUI_UpdateTitle(acc_kcs, fps);
       OnDisplayPaint(0, 0);
       nuonEnv.trigger_render_video = false;
-      recordFields++;
     }
     else if (!bRun)
     {
