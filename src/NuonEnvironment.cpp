@@ -393,7 +393,7 @@ void NuonEnvironment::PumpSampleAudio(const uint64 now)
   TriggerAudioInterrupt();
 }
 
-bool NuonEnvironment::TryPushAudioPeriod()
+bool NuonEnvironment::TryPushAudioPeriod(const bool dropWhenFull)
 {
   if(!pNuonAudioBuffer || !audioRing)
     return false;
@@ -409,8 +409,9 @@ bool NuonEnvironment::TryPushAudioPeriod()
   // thus played the inverted half at every push.
   const uint32 offsetThisPush = (nuonAudioChannelMode & ENABLE_HALF_INT) ? 0 : (nuonAudioBufferSize >> 1); //!! check if Tetris would sound better with ENABLE_WRAP_INT here! (as previously the inversion was better for Tetris)
 
-  // Copy + byte-swap one Nuon period into the ring slot.
-  if(!PushAudioPeriod(pNuonAudioBuffer + offsetThisPush))
+  // Copy + byte-swap one Nuon period into the ring slot. With dropWhenFull, a full ring loses this
+  // period's samples, and the rest goes on as if it had been pushed
+  if(!PushAudioPeriod(pNuonAudioBuffer + offsetThisPush) && !dropWhenFull)
     return false;
 
   oldNuonAudioChannelMode = nuonAudioChannelMode;
