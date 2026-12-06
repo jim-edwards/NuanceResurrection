@@ -54,6 +54,11 @@ public:
     }
     return true;
   }
+  // Takes the input up to this frame without its shots, for a run that starts from a save state there
+  void SkipTo(const uint64 frame)
+  {
+    Frame(frame, [](const std::string &) {});
+  }
   bool Done() const { return next >= events.size(); }
   void Apply(ControllerData &c) const;
 
