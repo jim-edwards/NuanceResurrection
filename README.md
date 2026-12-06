@@ -414,6 +414,11 @@ and writes the 40 most visited addresses with their code to `profile.txt`, `--di
 disassembles N packets into `disasm.txt`, and `--watch ADDR:LEN:FRAME` logs every change to that
 memory into `watch.txt`, with where MPE3 was.
 
+`--save-state FRAME:FILE` saves the state at a frame, and `--load-state FILE` starts from one
+(see "Save states"): the frames go on from the state's, so a script's frame numbers stay those of
+the run it was saved in. The audio of a run from a state starts with the state's frame, so the
+part of the period the game handed over just before is missing (some ms of silence).
+
 Exit codes: 0 ran all frames, 2 load failed, 3 all MPEs halted, 4 breakpoint (`--break ADDR`),
 5 timeout (`--timeout SECONDS`), 6 bad script. `nuance-cli --help` lists all options.
 

@@ -35,6 +35,7 @@
 #include "ExecuteMEM.h"
 #include "FrameLoop.h"
 #include "InputScript.h"
+#include "SaveState.h"
 #include "GLWindow.h"
 #include "joystick.h"
 #include "mpe.h"
@@ -126,6 +127,8 @@ struct Options
   std::vector<std::string> disasm;  // MPE:ADDR:COUNT
   uint64 profileFrom = ~0ull;
   std::string watch;                // ADDR[:LEN[:FRAME]]
+  std::string loadState;
+  std::vector<std::pair<uint64, std::string>> saveStates; // FRAME:FILE
 };
 
 struct Shot
@@ -164,6 +167,8 @@ static void Usage()
     "                      -f rawvideo -pix_fmt rgb24 -s 720x480 -r 60 -i FILE)\n"
     "  --video-from N, --video-to N  only frames N to N (both included)\n"
     "  --kprintf FILE      kprintf output goes there, default stderr\n"
+    "  --load-state FILE   start from this save state of the game, at the frame it was saved at\n"
+    "  --save-state F:FILE save the state at frame F (repeatable)\n"
     "  --bios-dir DIR      where bios.cof, minibios.cof, minibiosX.cof and nuance.cfg are,\n"
     "                      default: next to this executable\n"
     "  --player-rom FILE   a DVD player's firmware ROM, as [PlayerROM] in nuance.cfg (DVD-Video discs)\n"
@@ -197,6 +202,14 @@ static bool ParseArgs(int argc, char *argv[], Options &opt)
     else if (a == "--watch") { if (!(v = next("ADDR[:LEN[:FRAME]]"))) return false; opt.watch = v; }
     else if (a == "--profile-from") { if (!(v = next("a frame"))) return false; opt.profileFrom = strtoull(v, nullptr, 0); }
     else if (a == "--kprintf") { if (!(v = next("a file"))) return false; opt.kprintfFile = v; }
+    else if (a == "--load-state") { if (!(v = next("a file"))) return false; opt.loadState = v; }
+    else if (a == "--save-state")
+    {
+      if (!(v = next("FRAME:FILE"))) return false;
+      const char *colon = strchr(v, ':');
+      if (!colon) { fprintf(stderr, "--save-state needs FRAME:FILE\n"); return false; }
+      opt.saveStates.push_back({strtoull(v, nullptr, 10), colon + 1});
+    }
     else if (a == "--bios-dir") { if (!(v = next("a directory"))) return false; opt.biosDir = v; }
     else if (a == "--wav") { if (!(v = next("a file"))) return false; opt.wavFile = v; }
     else if (a == "--video") { if (!(v = next("a file"))) return false; opt.videoFile = v; }
@@ -372,6 +385,7 @@ struct WavWriter
   FILE *f = nullptr;
   uint32 rate = 0;
   uint64 written = 0; // stereo frames
+  uint64 originUs = 0; // emulated time of frame 0: later than 0 when the run starts from a save state
 
   bool Open(const std::string &file)
   {
@@ -398,7 +412,7 @@ struct WavWriter
       return;
     if (!rate)
       rate = sampleRate; // the first rate the game sets; games keep to one
-    const uint64 start = nowUs * rate / 1000000;
+    const uint64 start = (nowUs - originUs) * rate / 1000000;
     if (start > written)
     {
       static const int16_t zeros[2048] = {};
@@ -549,7 +563,7 @@ int main(int argc, char *argv[])
   const uint64 &frame = loop.frame;
   const time_t wallStart = time(nullptr);
   const double cpuStart = CpuSeconds();
-  const uint64 emulatedStart = useconds_since_start();
+  uint64 emulatedStart = useconds_since_start();
   double captureCpu = 0; // screenshots and video frames, which a game's own speed doesn't include
   uint64 audioFrames = 0;
   std::vector<Shot> shots;
@@ -645,6 +659,20 @@ int main(int argc, char *argv[])
   loop.audioCtx = &audioSink;
 
   loop.Start();
+  if (!opt.loadState.empty())
+  {
+    std::string error;
+    if (!LoadStateFile(opt.loadState, &loop, error))
+    {
+      fprintf(stderr, "%s\n", error.c_str());
+      printf("{\"game\": %s, \"result\": \"load_failed\"}\n", JsonString(opt.game).c_str());
+      CleanupArchives();
+      CloseOffscreenGL();
+      return EXIT_LOAD_FAILED;
+    }
+    wav.originUs = emulatedStart = useconds_since_start();
+    script.SkipTo(frame); // its input up to the state's frame is in the state already, and its shots were taken
+  }
   while (frame < opt.frames && !scriptEnd)
   {
     const FrameLoop::Result r = loop.RunFrame();
@@ -682,6 +710,14 @@ int main(int argc, char *argv[])
       snprintf(name, sizeof(name), "frame_%06llu", (unsigned long long)frame);
       takeShot(name);
     }
+
+    for (const auto &st : opt.saveStates)
+      if (st.first == frame)
+      {
+        std::string error;
+        if (!SaveStateFile(st.second, &loop, error))
+          fprintf(stderr, "%s\n", error.c_str());
+      }
 
     if (opt.timeoutSeconds > 0 && difftime(time(nullptr), wallStart) > opt.timeoutSeconds)
     {
