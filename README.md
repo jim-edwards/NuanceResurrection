@@ -365,7 +365,9 @@ and script repeats exactly, screenshots included. A *frame* is 1/60 s of emulate
 Screenshots are drawn with the same shaders as the frontends, into an offscreen EGL context, so they
 work without a display (`DISPLAY` unset, CI). `--no-video` skips GL entirely. At the end a JSON report
 goes to stdout: the result, frame and cycle counts, the screenshots, and each MPE's `pcexec`, `mpectl`
-and `cc` (`--regs` adds the registers). kprintf output goes to stderr, or to `--kprintf FILE`.
+and `cc` (`--regs` adds the registers), and `perf`: the CPU time the emulation took (screenshots and
+video left out), the speed that makes (emulated seconds per CPU second; 1 is a NUON's own speed) and the
+most memory the process had. kprintf output goes to stderr, or to `--kprintf FILE`.
 
 `--wav FILE` saves the sound on the same time line as the frames, with silence where the game played
 nothing. `--video FILE` writes every frame (or `--video-from N` to `--video-to N`) as raw RGB, for a pipe
@@ -376,6 +378,11 @@ mkfifo frames && ffmpeg -f rawvideo -pix_fmt rgb24 -s 720x480 -r 60 -i frames de
 ./nuance-cli --frames 3600 --video frames --wav demo.wav game.iso
 ffmpeg -i demo.mp4 -i demo.wav -c:v copy -c:a aac demo-with-sound.mp4
 ```
+
+For looking into a game that goes wrong: `--profile-from N` counts where each MPE is from frame N on
+and writes the 40 most visited addresses with their code to `profile.txt`, `--disasm MPE:ADDR:N`
+disassembles N packets into `disasm.txt`, and `--watch ADDR:LEN:FRAME` logs every change to that
+memory into `watch.txt`, with where MPE3 was.
 
 Exit codes: 0 ran all frames, 2 load failed, 3 all MPEs halted, 4 breakpoint (`--break ADDR`),
 5 timeout (`--timeout SECONDS`), 6 bad script. `nuance-cli --help` lists all options.
