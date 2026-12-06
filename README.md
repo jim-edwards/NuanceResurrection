@@ -155,10 +155,19 @@ Audio output uses miniaudio (bundled) which auto-detects PulseAudio or ALSA.
 Video uses X11/GLX with GLEW (bundled source).  ZIP/RAR/7z/ISO/CHD files are mounted
 via FUSE (mount-zip/archivemount) for instant loading without extraction.
 
-`./nuance --record script.txt /path/to/game` writes the controller input you play as a
-`nuance-cli` script (see "Headless runner"), and Print Screen adds a `shot` line at that
-point. Frames are counted in video fields since the game was loaded. A replay runs in emulated
-rather than real time, so it can drift a little from what you saw.
+A gamepad works through the kernel's joystick interface (`/dev/input/js*`): the first one with at
+least two axes and four buttons, or the device `NUANCE_JOYSTICK` names. Its analog stick is the
+NUON controller's (`ANALOG_X`, `ANALOG_Y` in nuance.cfg); map its buttons in nuance.cfg as well
+(`JOYBUT_<n>_0`, and `JOYAXIS_<n>_<0|1>` for a D-pad, which Linux reports as two axes).
+
+`./nuance --record script.txt /path/to/game` writes the controller input you play, buttons and
+analog stick, as a `nuance-cli` script (see "Headless runner"), and Print Screen adds a `shot` line
+at that point. `./nuance --play script.txt /path/to/game` plays one, then hands the controller back
+to you. Both run the game the way `nuance-cli` does: on emulated time (`--cycles-per-us`, default 20),
+paced to real time, with the input changing only between frames, so a recording plays back the same
+in `nuance-cli` with the same `--cycles-per-us` and JIT setting (`--no-jit` works in both) and the
+same FlashEEPROM.bin, where games keep their saves. They cover the game given on the command line;
+loading another one stops them.
 
 ### Linux keyboard shortcuts
 

@@ -222,7 +222,8 @@ screenshots in the run's `index.html`. Move the `[[shot]]` frames to where the g
 want to check, and add `script` lines for the input it takes to get there.
 
 For input, it is easiest to play it: `nuance --record script.txt <game>` (Linux standalone) writes
-what you press as script lines, and Print Screen adds a `shot` line where you are. Paste the input
-lines into the spec's `script`, turn the shot lines into `[[shot]]` entries, and generate references
-with `--generate --filter <game>`. A recording is made in real time and replayed in emulated time,
-so check the first run's screenshots: a few frames of drift can matter in timing-sensitive spots.
+what you press, buttons and analog stick, as script lines, and Print Screen adds a `shot` line where
+you are. Paste the input lines into the spec's `script`, turn the shot lines into `[[shot]]` entries,
+and generate references with `--generate --filter <game>`. The standalone records on the same
+emulated time as `nuance-cli`, so the run plays exactly what you played, as long as nothing in the
+emulator changes its timing; `nuance --play script.txt <game>` shows it.
