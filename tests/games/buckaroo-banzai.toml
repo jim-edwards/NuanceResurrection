@@ -1,0 +1,4 @@
+name = "The Adventures of Buckaroo Banzai Across the 8th Dimension"
+kind = "movie"
+description = "20th Century Fox."
+# No disc image to test yet: add file = "..." and shots when there is one

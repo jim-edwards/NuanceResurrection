@@ -1,0 +1,5 @@
+name = "Ring Flyer"
+kind = "commercial"
+description = "3D space action game by Cubanismo, published by Songbird Productions."
+year = 2024
+# No disc image to test yet: add file = "..." and shots when there is one

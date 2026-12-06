@@ -44,6 +44,9 @@ STATUS_TEXT = {"not-loading": "Doesn't load", "black-screen": "Black screen", "b
 STATUS_ICON = {"not-loading": "🔴", "black-screen": "🔴", "boots": "🟠", "title": "🟡", "demo-buggy": "🟠",
                "game-loop": "🟡", "in-game": "🟡", "playable": "🟢", "perfect": "🟢"}
 MILESTONES = ("title", "in-game")
+# The compatibility page's tables, by a spec's kind
+KINDS = {"commercial": "Commercial games", "homebrew": "Homebrew, demos and tools",
+         "sampler": "Demo and sampler discs", "movie": "NUON-enhanced DVD movies"}
 BOOT_LIT = 0.002  # a game boots once it draws something: "loading..." on black is about 0.5% lit
 MATCH = 0.5  # default similarity() at which a milestone screenshot counts as showing its reference's screen
 
@@ -229,6 +232,8 @@ def check_spec(path, spec):
     """The fields people edit by hand: catch typos before they reach a run or the wiki."""
     problems = []
     official = spec.get("official", {})
+    if spec.get("kind", "homebrew") not in KINDS:
+        problems.append(f"kind must be one of {', '.join(KINDS)}")
     if official and official.get("status") not in STATUSES:
         problems.append(f"official.status must be one of {', '.join(STATUSES)}")
     for r in spec.get("report", []):
@@ -271,6 +276,9 @@ def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout,
     out = out_root / spec["id"]
     res = {"id": spec["id"], "name": spec.get("name", spec["id"]), "known_issue": spec.get("known_issue"),
            "checks": [], "status": "pass"}
+    if not spec.get("file"):
+        res["status"], res["error"] = "missing", "no disc image to test yet"
+        return res
     game = locate_game(games_dir, spec["file"])
     if not game:
         res["status"], res["error"] = "missing", f"{spec['file']} not found under {games_dir}"
@@ -853,7 +861,7 @@ def change_text(now, before):
     if before is None:
         return "new"
     if now == before or now not in STATUSES or before not in STATUSES:
-        return "" if now == before else f"was {STATUS_TEXT.get(before, before)}"
+        return "" if now == before else f"was {STATUS_TEXT.get(before, 'not tested')}"
     arrow = "▲" if STATUSES.index(now) > STATUSES.index(before) else "▼"
     return f"{arrow} was {STATUS_TEXT[before]}"
 
@@ -919,6 +927,8 @@ def publish_media(result, run_root, wiki, slug, media_dir=None, media_url=None):
         media["demos"].append({"name": d["name"], "clip": link,
                                "poster": poster.relative_to(wiki) if poster.exists() else None,
                                "caption": f"{d['name']}, {clock(length)} ▶"})
+    if not any(dest.iterdir()):  # not tested: nothing to show
+        dest.rmdir()
     return media
 
 
@@ -961,6 +971,9 @@ def cmd_report(args):
     wiki = Path(args.wiki).resolve()
     results = {r["id"]: r for r in json.loads((run_root / "results.json").read_text())}
     specs = {s["id"]: s for s in load_specs(None)}
+    for i, s in specs.items():  # listed since the run: not tested
+        if i not in results:
+            results[i] = {"id": i, "name": s.get("name", i), "status": "missing", "checks": []}
     for i, r in results.items():  # with the specs as they are now: a known issue added since counts
         if r.get("demos") and i in specs:
             for d, sd in zip(r["demos"], spec_demos(specs[i])):
@@ -1027,12 +1040,11 @@ def cmd_report(args):
             cells.append(change_text(reached(i), before))
         return "| " + " | ".join(cells) + " |"
 
-    head = "|  | Game | Status | Tested |" + (f" Since {md(previous['release'])} |" if previous else "")
+    head = "|  | {} | Status | Tested |" + (f" Since {md(previous['release'])} |" if previous else "")
     rule = "|---|---|---|---|" + ("---|" if previous else "")
-    groups = {"Commercial games": [], "Homebrew, demos and tools": []}
+    groups = {title: [] for title in KINDS.values()}
     for i in sorted(results, key=lambda i: results[i]["name"].lower()):
-        groups["Commercial games" if specs.get(i, {}).get("kind") == "commercial"
-               else "Homebrew, demos and tools"].append(i)
+        groups[KINDS[specs.get(i, {}).get("kind", "homebrew")]].append(i)
     counts = {}
     for i in results:
         counts[reached(i)] = counts.get(reached(i), 0) + 1
@@ -1045,12 +1057,13 @@ def cmd_report(args):
              "them goes wrong). ⚠️ marks a game that got less "
              "far than its status says it should.",
              "- A game's page has its screenshots, its demo loops as videos with sound, its history and reports.",
-             "", "Tested: " + ", ".join(f"{STATUS_TEXT.get(k, k)} {v}" for k, v in
+             "", "Tested: " + ", ".join(f"{STATUS_TEXT.get(k, 'Not tested')} {v}" for k, v in
                                        sorted(counts.items(), key=lambda kv: -STATUSES.index(kv[0])
                                               if kv[0] in STATUSES else 1)), ""]
     for title, ids in groups.items():
         if ids:
-            lines += [f"## {title}", "", head, rule] + [row(i) for i in ids] + [""]
+            what = {KINDS["sampler"]: "Disc", KINDS["movie"]: "Movie"}.get(title, "Game")
+            lines += [f"## {title}", "", head.format(what), rule] + [row(i) for i in ids] + [""]
     tracker = f"[a bug report]({args.issues_url})" if args.issues_url else "a bug report"
     lines += ["## Reporting a problem", "",
               f"Found a game that doesn't work as it says here? Please file {tracker} describing the problem: "

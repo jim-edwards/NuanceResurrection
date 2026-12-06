@@ -1,6 +1,6 @@
 name = "The Next Tetris (Toshiba sampler 11-1-2000)"
 file = "roms/the next tetris - toshiba sampler (11-1-2000) (usa).bin"
-kind = "commercial"
+kind = "sampler"
 description = "A Toshiba sampler disc with The Next Tetris."
 known_issue = "Black screen for 60 s; GameCompatibility.txt lists the retail game as playable"
 
@@ -12,8 +12,3 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
-
-[[report]]
-by = "GameCompatibility.txt in the repository"
-version = "an older version"
-text = "The Next Tetris (the retail game): playable, very distorted music/speech."
