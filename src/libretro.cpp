@@ -34,6 +34,7 @@
 #include "comm.h"
 #include "audio.h"
 #include "mpe.h"
+#include "SaveState.h"
 #include "NuonEnvironment.h"
 #include "NuonMemoryMap.h"
 #include "joystick.h"
@@ -1751,9 +1752,42 @@ void retro_run(void)
         audio_batch_cb(audio_buffer, frames);
 }
 
-size_t retro_serialize_size(void) { return 0; }
-bool retro_serialize(void*, size_t) { return false; }
-bool retro_unserialize(const void*, size_t) { return false; }
+// Save states (SaveState.h), packed: a few MB each. They leave the JIT's code caches alone, so a run after
+// a save goes on at full speed; loading one empties them
+size_t retro_serialize_size(void)
+{
+  EmuPause pause; // the emulation thread, if there is one, stays at a step boundary
+  return SaveStatePackedBound();
+}
+
+bool retro_serialize(void* data, size_t size)
+{
+  EmuPause pause;
+  std::vector<uint8> state;
+  std::string error;
+  if (!SaveStatePacked(state, nullptr, false, error) || state.size() > size)
+  {
+    if (log_cb)
+      log_cb(RETRO_LOG_ERROR, "Nuance: cannot save the state: %s\n", error.empty() ? "too big" : error.c_str());
+    return false;
+  }
+  memcpy(data, state.data(), state.size());
+  memset((uint8*)data + state.size(), 0, size - state.size());
+  return true;
+}
+
+bool retro_unserialize(const void* data, size_t size)
+{
+  EmuPause pause;
+  std::string error;
+  if (!LoadStatePacked((const uint8*)data, size, nullptr, error))
+  {
+    if (log_cb)
+      log_cb(RETRO_LOG_ERROR, "Nuance: cannot load the state: %s\n", error.c_str());
+    return false;
+  }
+  return true;
+}
 void retro_cheat_reset(void) {}
 void retro_cheat_set(unsigned, bool, const char*) {}
 unsigned retro_get_region(void) { return RETRO_REGION_NTSC; }
