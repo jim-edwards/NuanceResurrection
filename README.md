@@ -169,6 +169,10 @@ in `nuance-cli` with the same `--cycles-per-us` and JIT setting (`--no-jit` work
 same FlashEEPROM.bin, where games keep their saves. They cover the game given on the command line;
 loading another one stops them.
 
+Shift+F5 saves the state of the emulated machine to `<game>.state` in the working directory, and
+Shift+F7 loads it back (`--state-file FILE` names another file; `--load-state FILE` loads one at
+start). See "Save states" below.
+
 ### Linux keyboard shortcuts
 
 | Key | Function |
@@ -185,6 +189,8 @@ loading another one stops them.
 | F10 | Single step (execute one cycle on all MPEs) |
 | F11 | Show disassembly of current packet |
 | Print Screen | With `--record`: add a screenshot line to the recording |
+| Shift+F5 | Save the state (see "Save states") |
+| Shift+F7 | Load the state |
 
 The window title bar shows Kc/s (emulated kilocycles per second) and FPS in real time.
 

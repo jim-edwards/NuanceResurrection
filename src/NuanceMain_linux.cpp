@@ -34,6 +34,7 @@
 #include "InputManager.h"
 #include "InputScript.h"
 #include "liveaudio.h"
+#include "SaveState.h"
 
 NuonEnvironment nuonEnv;
 
@@ -182,6 +183,58 @@ static void FrameInput()
   }
 }
 
+// Save states (SaveState.h): Shift+F5 saves to the state file, Shift+F7 loads it; --state-file names it
+// (default: the game's name with .state, in the working directory) and --load-state loads one at start.
+// In frame mode they hold the frame loop too, so frames go on from the state's
+static std::string stateFile;
+
+void SaveQuickState()
+{
+  if (load4firsttime)
+    return;
+  std::string error;
+  if (!SaveStateFile(stateFile, frameMode ? &frameLoop : nullptr, error))
+    fprintf(stderr, "%s\n", error.c_str());
+  else
+  {
+    fprintf(stderr, "state saved to %s\n", stateFile.c_str());
+    if (recorder.IsOpen())
+      recorder.Comment("frame " + std::to_string(frameLoop.frame) + ": state saved to " + stateFile);
+  }
+}
+
+static bool LoadState(const std::string &file)
+{
+  std::string error;
+  if (!LoadStateFile(file, frameMode ? &frameLoop : nullptr, error))
+  {
+    fprintf(stderr, "%s\n", error.c_str());
+    return false;
+  }
+  fprintf(stderr, "state loaded from %s\n", file.c_str());
+  return true;
+}
+
+void LoadQuickState()
+{
+  if (load4firsttime)
+    return;
+  if (!LoadState(stateFile))
+    return;
+  // The frames jump, so a recording or playback that was going on doesn't fit any more
+  if (recorder.IsOpen())
+  {
+    recorder.Comment("state loaded from " + stateFile + ": recording stopped");
+    recorder.Close();
+    fprintf(stderr, "recording stopped: a state was loaded\n");
+  }
+  if (playing)
+  {
+    playing = false;
+    fprintf(stderr, "playback stopped: a state was loaded\n");
+  }
+}
+
 static uint64 HostMicroseconds()
 {
   timespec ts;
@@ -266,6 +319,7 @@ int main(int argc, char* argv[])
   const char* playPath = nullptr;
   uint32 cyclesPerUs = 20;
   bool noJit = false;
+  const char* loadStatePath = nullptr;
   for (int i = 1; i < argc; i++)
   {
     if (!strcmp(argv[i], "--record") && i + 1 < argc)
@@ -276,6 +330,10 @@ int main(int argc, char* argv[])
       cyclesPerUs = (uint32)strtoul(argv[++i], nullptr, 0);
     else if (!strcmp(argv[i], "--no-jit"))
       noJit = true;
+    else if (!strcmp(argv[i], "--state-file") && i + 1 < argc)
+      stateFile = argv[++i];
+    else if (!strcmp(argv[i], "--load-state") && i + 1 < argc)
+      loadStatePath = argv[++i];
     else
       game = argv[i];
   }
@@ -321,11 +379,27 @@ int main(int argc, char* argv[])
   // Initialize OpenGL viewport
   OnDisplayResize(display.clientWidth, display.clientHeight);
 
+  if (game && stateFile.empty())
+  {
+    std::string name = game;
+    while (!name.empty() && name.back() == '/')
+      name.pop_back();
+    name = name.substr(name.find_last_of('/') + 1);
+    if (name.find('.') != std::string::npos && name.find('.') != 0)
+      name = name.substr(0, name.find_last_of('.'));
+    stateFile = name + ".state";
+  }
+
   if (game) {
     if (Load(game))
+    {
       load4firsttime = false;
+      if (loadStatePath && LoadState(loadStatePath) && playing)
+        player.SkipTo(frameLoop.frame); // its input up to there is in the state
+    }
   } else {
-    printf("Usage: nuance [--record script.txt | --play script.txt] [--cycles-per-us N] [--no-jit] <rom_file>\n");
+    printf("Usage: nuance [--record script.txt | --play script.txt] [--cycles-per-us N] [--no-jit]\n");
+    printf("              [--state-file FILE] [--load-state FILE] <rom_file>\n");
     printf("  Supported formats: .run, .cd, .nuon, .cof, .iso, .img, .zip, .7z, .chd\n");
   }
 
