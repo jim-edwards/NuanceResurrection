@@ -340,7 +340,7 @@ bool NuonEnvironment::PushAudioPeriod(const uint8* pPeriod)
   return true;
 }
 
-bool NuonEnvironment::TryPushAudioPeriod()
+bool NuonEnvironment::TryPushAudioPeriod(const bool dropWhenFull)
 {
   if(!pNuonAudioBuffer || !audioRing)
     return false;
@@ -349,7 +349,8 @@ bool NuonEnvironment::TryPushAudioPeriod()
   const uint32 ringSize    = audioRingSize;
   const uint32 w           = audioRingWritePos.load(std::memory_order_relaxed);
   const uint32 r           = audioRingReadPos.load(std::memory_order_acquire);
-  if((w - r) + periodBytes > ringSize) // ring is full - back-pressure
+  const bool full = (w - r) + periodBytes > ringSize;
+  if(full && !dropWhenFull) // back-pressure
     return false;
 
   // Compute which half of the Nuon DMA buffer to consume from the CURRENT
@@ -364,10 +365,13 @@ bool NuonEnvironment::TryPushAudioPeriod()
   const uint32 offsetThisPush = (nuonAudioChannelMode & ENABLE_HALF_INT) ? 0 : (nuonAudioBufferSize >> 1); //!! check if Tetris would sound better with ENABLE_WRAP_INT here! (as previously the inversion was better for Tetris)
 
   // Copy + byte-swap one Nuon period into the ring slot.
-  ConvertNuonAudioData(pNuonAudioBuffer + offsetThisPush,
-                       audioRing + (w % ringSize),
-                       periodBytes);
-  audioRingWritePos.store(w + periodBytes, std::memory_order_release);
+  if(!full)
+  {
+    ConvertNuonAudioData(pNuonAudioBuffer + offsetThisPush,
+                         audioRing + (w % ringSize),
+                         periodBytes);
+    audioRingWritePos.store(w + periodBytes, std::memory_order_release);
+  }
 
   oldNuonAudioChannelMode = nuonAudioChannelMode;
   TriggerAudioInterrupt();

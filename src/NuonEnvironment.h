@@ -137,8 +137,9 @@ public:
   // Push the current Nuon DMA half into the host audio ring (byte-swapped), advance the
   // half pointer, ack the channel-mode toggle, fire INT_AUDIO. Returns true if a period
   // was pushed. Returns false if the ring isn't ready or has no free slot - caller should
-  // try again on the next loop iteration
-  bool TryPushAudioPeriod();
+  // try again on the next loop iteration. With dropWhenFull, a full ring loses this period's
+  // samples instead, and the rest goes on as if it had been pushed (FrameLoop.h)
+  bool TryPushAudioPeriod(const bool dropWhenFull = false);
 
   // Push one period (audioRingPeriodBytes of big-endian 16-bit stereo) into the host audio
   // ring, without an audio interrupt. Returns false if the ring isn't ready or has no free slot.

@@ -192,6 +192,7 @@ set(NUANCE_SOURCES
     src/ExecuteRCU.cpp
     src/file.cpp
     src/FlashEEPROM.cpp
+    src/FrameLoop.cpp
     $<IF:$<PLATFORM_ID:Windows>,src/GLWindow.cpp,src/GLWindow_x11.cpp>
     $<$<NOT:$<PLATFORM_ID:Windows>>:src/imgui_impl_x11.cpp>
     $<IF:$<PLATFORM_ID:Windows>,src/InputManager.cpp,src/InputManager_x11.cpp>

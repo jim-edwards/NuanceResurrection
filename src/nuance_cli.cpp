@@ -33,6 +33,7 @@
 #include "byteswap.h"
 #include "comm.h"
 #include "ExecuteMEM.h"
+#include "FrameLoop.h"
 #include "GLWindow.h"
 #include "joystick.h"
 #include "mpe.h"
@@ -96,7 +97,6 @@ void libretro_log_message(const char* caption, const char* text) { fprintf(stder
 
 constexpr int FB_WIDTH = 720;
 constexpr int FB_HEIGHT = 480;
-constexpr uint64 FRAME_US = 16667; // 1/60 s
 
 enum ExitCode { EXIT_DONE = 0, EXIT_USAGE = 1, EXIT_LOAD_FAILED = 2, EXIT_HALTED = 3, EXIT_BREAKPOINT = 4, EXIT_TIMEOUT = 5, EXIT_SCRIPT_FAILED = 6 };
 
@@ -636,19 +636,18 @@ int main(int argc, char *argv[])
   uint64 videoFrames = 0;
   std::vector<uint8> picture, flipped(FB_WIDTH * FB_HEIGHT * 3);
 
-  // The loop of the standalone frontends, except that time is emulated (unless --cycles-per-us 0) and
-  // audio is paced at its real period length and drained right away, as nobody listens
+  // FrameLoop.h: time is emulated (unless --cycles-per-us 0), and audio is paced at its real period length
+  // and drained right away, as nobody listens
+  static FrameLoop loop;
+  const uint64 &frame = loop.frame;
   const time_t wallStart = time(nullptr);
   const double cpuStart = CpuSeconds();
   const uint64 emulatedStart = useconds_since_start();
   double captureCpu = 0; // screenshots and video frames, which a game's own speed doesn't include
-  uint64 frame = 0, fields = 0, audioFrames = 0;
-  uint64 nextFrameUs = useconds_since_start() + FRAME_US;
-  uint64 lastTime0 = useconds_since_start(), lastTime1 = lastTime0, lastTime2 = lastTime0, lastTime3 = lastTime0, lastTime4 = lastTime0;
+  uint64 audioFrames = 0;
   uint16 held = 0;
   size_t nextEvent = 0;
   std::vector<Shot> shots;
-  std::vector<int16_t> audioScratch(65536);
   ExitCode result = EXIT_DONE;
   bool scriptEnd = false;
 
@@ -661,184 +660,139 @@ int main(int argc, char *argv[])
     captureCpu += CpuSeconds() - t;
   };
 
-  std::unordered_map<uint32, uint64> profile[4];
-  std::unordered_map<uint32, uint64> profileRz[4]; // return addresses: who called the code running
+  struct CycleHooks
+  {
+    const uint64 &frame;
+    uint64 profileFrom;
+    std::unordered_map<uint32, uint64> profile[4];
+    std::unordered_map<uint32, uint64> profileRz[4]; // return addresses: who called the code running
 
-  // --watch: which code changes some memory, as seen from MPE3. Checked after every emulation loop cycle, so
-  // the address given is where MPE3 got to after the change
-  uint32 watchAddr = 0, watchLen = 0;
-  uint64 watchFrom = 0;
-  std::vector<uint8> watchLast;
-  FILE *watchOut = nullptr;
+    // --watch: which code changes some memory, as seen from MPE3. Checked after every emulation loop cycle, so
+    // the address given is where MPE3 got to after the change
+    uint32 watchAddr = 0, watchLen = 0;
+    uint64 watchFrom = 0;
+    std::vector<uint8> watchLast;
+    FILE *watchOut = nullptr;
+
+    static void AfterCycle(void *ctx)
+    {
+      CycleHooks &h = *(CycleHooks *)ctx;
+      if (h.watchLen && h.frame >= h.watchFrom)
+      {
+        const uint8 *m = (const uint8 *)nuonEnv.GetPointerToMemory(3, h.watchAddr, false);
+        if (m && memcmp(m, h.watchLast.data(), h.watchLen))
+        {
+          for (uint32 o = 0; o + 4 <= h.watchLen; o += 4)
+            if (memcmp(m + o, &h.watchLast[o], 4))
+              fprintf(h.watchOut, "%llu %08X = %08X, MPE3 at %08X rz %08X r31 %08X\n", (unsigned long long)h.frame, h.watchAddr + o,
+                ((uint32)m[o] << 24) | ((uint32)m[o + 1] << 16) | ((uint32)m[o + 2] << 8) | m[o + 3],
+                nuonEnv.mpe[3].pcexec, nuonEnv.mpe[3].rz, nuonEnv.mpe[3].regs[31]);
+          memcpy(h.watchLast.data(), m, h.watchLen);
+        }
+      }
+
+      if (h.frame >= h.profileFrom)
+        for (int i = 0; i < 4; i++)
+          if (nuonEnv.mpe[i].mpectl & MPECTRL_MPEGO)
+          {
+            h.profile[i][nuonEnv.mpe[i].pcexec]++;
+            h.profileRz[i][nuonEnv.mpe[i].rz]++;
+          }
+    }
+  };
+  static CycleHooks hooks{frame, opt.profileFrom};
+  auto &profile = hooks.profile;
+  auto &profileRz = hooks.profileRz;
   if (!opt.watch.empty())
   {
-    watchAddr = (uint32)strtoul(opt.watch.c_str(), nullptr, 16);
+    hooks.watchAddr = (uint32)strtoul(opt.watch.c_str(), nullptr, 16);
     const size_t c1 = opt.watch.find(':'), c2 = opt.watch.find(':', c1 + 1);
-    watchLen = c1 == std::string::npos ? 4 : (uint32)strtoul(opt.watch.c_str() + c1 + 1, nullptr, 0) & ~3u;
-    watchFrom = c2 == std::string::npos ? 0 : strtoull(opt.watch.c_str() + c2 + 1, nullptr, 0);
-    const uint8 *m = (const uint8 *)nuonEnv.GetPointerToMemory(3, watchAddr, false);
-    if (!m || !watchLen || !(watchOut = fopen((opt.outDir + "/watch.txt").c_str(), "w")))
+    hooks.watchLen = c1 == std::string::npos ? 4 : (uint32)strtoul(opt.watch.c_str() + c1 + 1, nullptr, 0) & ~3u;
+    hooks.watchFrom = c2 == std::string::npos ? 0 : strtoull(opt.watch.c_str() + c2 + 1, nullptr, 0);
+    const uint8 *m = (const uint8 *)nuonEnv.GetPointerToMemory(3, hooks.watchAddr, false);
+    if (!m || !hooks.watchLen || !(hooks.watchOut = fopen((opt.outDir + "/watch.txt").c_str(), "w")))
     {
       fprintf(stderr, "--watch %s: cannot watch that\n", opt.watch.c_str());
-      watchLen = 0;
+      hooks.watchLen = 0;
     }
     else
-      watchLast.assign(m, m + watchLen);
+      hooks.watchLast.assign(m, m + hooks.watchLen);
+  }
+  if (hooks.watchLen || opt.profileFrom != UINT64_MAX)
+  {
+    loop.afterCycle = CycleHooks::AfterCycle;
+    loop.afterCycleCtx = &hooks;
   }
 
+  struct AudioSink
+  {
+    WavWriter &wav;
+    uint64 &audioFrames;
+    static void Out(void *ctx, const int16_t *samples, uint32 count, uint64 now, uint32 rate)
+    {
+      AudioSink &a = *(AudioSink *)ctx;
+      a.audioFrames += count;
+      a.wav.Add(samples, count, now, rate);
+    }
+  } audioSink{wav, audioFrames};
+  loop.audioOut = AudioSink::Out;
+  loop.audioCtx = &audioSink;
+
+  loop.Start();
   while (frame < opt.frames && !scriptEnd)
   {
-    nuonEnv.ExecuteCycle();
-
-    if (watchLen && frame >= watchFrom)
-    {
-      const uint8 *m = (const uint8 *)nuonEnv.GetPointerToMemory(3, watchAddr, false);
-      if (m && memcmp(m, watchLast.data(), watchLen))
-      {
-        for (uint32 o = 0; o + 4 <= watchLen; o += 4)
-          if (memcmp(m + o, &watchLast[o], 4))
-            fprintf(watchOut, "%llu %08X = %08X, MPE3 at %08X rz %08X r31 %08X\n", (unsigned long long)frame, watchAddr + o,
-              ((uint32)m[o] << 24) | ((uint32)m[o + 1] << 16) | ((uint32)m[o + 2] << 8) | m[o + 3],
-              nuonEnv.mpe[3].pcexec, nuonEnv.mpe[3].rz, nuonEnv.mpe[3].regs[31]);
-        memcpy(watchLast.data(), m, watchLen);
-      }
-    }
-
-    if (frame >= opt.profileFrom)
-      for (int i = 0; i < 4; i++)
-        if (nuonEnv.mpe[i].mpectl & MPECTRL_MPEGO)
-        {
-          profile[i][nuonEnv.mpe[i].pcexec]++;
-          profileRz[i][nuonEnv.mpe[i].rz]++;
-        }
-
-    if ((nuonEnv.loopCycles % 500) == 0)
-    {
-      const uint64 now = useconds_since_start();
-
-      if (nuonEnv.timer_rate[0] > 0)
-      {
-        if (now >= lastTime0 + nuonEnv.timer_rate[0])
-        {
-          nuonEnv.ScheduleInterrupt(INT_SYSTIMER0);
-          lastTime0 = now;
-        }
-      }
-      else lastTime0 = now;
-
-      if (nuonEnv.timer_rate[1] > 0)
-      {
-        if (now >= lastTime1 + nuonEnv.timer_rate[1])
-        {
-          nuonEnv.ScheduleInterrupt(INT_SYSTIMER1);
-          lastTime1 = now;
-        }
-      }
-      else lastTime1 = now;
-
-      // sysTimer2 (User): keeps to its schedule, as in the frontends
-      if (nuonEnv.timer_rate[3] > 0)
-      {
-        if (now >= lastTime4 + nuonEnv.timer_rate[3])
-        {
-          nuonEnv.ScheduleInterrupt(INT_SYSTIMER2);
-          lastTime4 += nuonEnv.timer_rate[3];
-          if (now - lastTime4 > 50000)
-            lastTime4 = now;
-        }
-      }
-      else lastTime4 = now;
-
-      if (nuonEnv.timer_rate[2] > 0)
-      {
-        if (now >= lastTime2 + nuonEnv.timer_rate[2])
-        {
-          nuonEnv.OnVideoField();
-          lastTime2 = now;
-        }
-      }
-      else lastTime2 = now;
-
-      const uint64 audioIntervalUs = nuonEnv.AudioPeriodIntervalUs();
-      if (audioIntervalUs > 0)
-      {
-        if ((now >= lastTime3 + audioIntervalUs) && nuonEnv.AudioPeriodRequested() && nuonEnv.TryPushAudioPeriod())
-        {
-          lastTime3 += audioIntervalUs;
-          if (now - lastTime3 >= audioIntervalUs)
-            lastTime3 = now;
-          const uint32 drained = nuonEnv.DrainAudioRing(audioScratch.data(), (uint32)(audioScratch.size() / 2));
-          audioFrames += drained;
-          wav.Add(audioScratch.data(), drained, now, nuonEnv.nuonAudioPlaybackRate);
-        }
-      }
-      else lastTime3 = now;
-
-      while (now >= nextFrameUs && frame < opt.frames && !scriptEnd)
-      {
-        frame++;
-        nextFrameUs += FRAME_US;
-
-        for (; nextEvent < events.size() && events[nextEvent].frame <= frame; nextEvent++)
-        {
-          const ScriptEvent &e = events[nextEvent];
-          switch (e.type)
-          {
-          case ScriptEvent::HOLD: held |= e.buttons; break;
-          case ScriptEvent::RELEASE: held &= ~e.buttons; break;
-          case ScriptEvent::SHOT: takeShot(e.name); break;
-          case ScriptEvent::END: scriptEnd = true; break;
-          }
-        }
-        if (controller)
-          controller[1].buttons = SwapBytes(held);
-
-        if (videoOut && frame >= opt.videoFrom && frame <= opt.videoTo)
-        {
-          const double t = CpuSeconds();
-          CapturePicture(picture);
-          constexpr size_t row = FB_WIDTH * 3;
-          for (int y = 0; y < FB_HEIGHT; y++) // GL rows are bottom-up
-            memcpy(&flipped[y * row], &picture[(FB_HEIGHT - 1 - y) * row], row);
-          if (fwrite(flipped.data(), 1, flipped.size(), videoOut) == flipped.size())
-            videoFrames++;
-          captureCpu += CpuSeconds() - t;
-        }
-
-        if (opt.shotEvery && (frame % opt.shotEvery) == 0)
-        {
-          char name[32];
-          snprintf(name, sizeof(name), "frame_%06llu", (unsigned long long)frame);
-          takeShot(name);
-        }
-
-        if (opt.timeoutSeconds > 0 && difftime(time(nullptr), wallStart) > opt.timeoutSeconds)
-        {
-          result = EXIT_TIMEOUT;
-          scriptEnd = true;
-        }
-      }
-    }
-
-    nuonEnv.TriggerScheduledInterrupts();
-
-    if (nuonEnv.trigger_render_video)
-    {
-      nuonEnv.trigger_render_video = false;
-      fields++;
-    }
-
-    if (!bRun)
+    const FrameLoop::Result r = loop.RunFrame();
+    if (r == FrameLoop::BREAKPOINT)
     {
       result = EXIT_BREAKPOINT;
       break;
     }
-    if (!((nuonEnv.mpe[0].mpectl | nuonEnv.mpe[1].mpectl | nuonEnv.mpe[2].mpectl | nuonEnv.mpe[3].mpectl) & MPECTRL_MPEGO))
+    if (r == FrameLoop::HALTED)
     {
       result = EXIT_HALTED;
       break;
     }
+
+    for (; nextEvent < events.size() && events[nextEvent].frame <= frame; nextEvent++)
+    {
+      const ScriptEvent &e = events[nextEvent];
+      switch (e.type)
+      {
+      case ScriptEvent::HOLD: held |= e.buttons; break;
+      case ScriptEvent::RELEASE: held &= ~e.buttons; break;
+      case ScriptEvent::SHOT: takeShot(e.name); break;
+      case ScriptEvent::END: scriptEnd = true; break;
+      }
+    }
+    if (controller)
+      controller[1].buttons = SwapBytes(held);
+
+    if (videoOut && frame >= opt.videoFrom && frame <= opt.videoTo)
+    {
+      const double t = CpuSeconds();
+      CapturePicture(picture);
+      constexpr size_t row = FB_WIDTH * 3;
+      for (int y = 0; y < FB_HEIGHT; y++) // GL rows are bottom-up
+        memcpy(&flipped[y * row], &picture[(FB_HEIGHT - 1 - y) * row], row);
+      if (fwrite(flipped.data(), 1, flipped.size(), videoOut) == flipped.size())
+        videoFrames++;
+      captureCpu += CpuSeconds() - t;
+    }
+
+    if (opt.shotEvery && (frame % opt.shotEvery) == 0)
+    {
+      char name[32];
+      snprintf(name, sizeof(name), "frame_%06llu", (unsigned long long)frame);
+      takeShot(name);
+    }
+
+    if (opt.timeoutSeconds > 0 && difftime(time(nullptr), wallStart) > opt.timeoutSeconds)
+    {
+      result = EXIT_TIMEOUT;
+      scriptEnd = true;
+    }
   }
+  const uint64 fields = loop.fields;
   const double wallSeconds = difftime(time(nullptr), wallStart);
   const double cpuSeconds = CpuSeconds() - cpuStart;
   const double emulatedSeconds = (useconds_since_start() - emulatedStart) * 1e-6;
@@ -932,8 +886,8 @@ int main(int argc, char *argv[])
       fclose(f);
     }
 
-  if (watchOut)
-    fclose(watchOut);
+  if (hooks.watchOut)
+    fclose(hooks.watchOut);
 
   static const char* const resultNames[] = { "done", "usage", "load_failed", "halted", "breakpoint", "timeout", "script_failed" };
   std::string report = "{\n";
