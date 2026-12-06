@@ -6,6 +6,7 @@
 #include "mpeg_hw.h"
 #include "NuonEnvironment.h"
 #include "pe_loader.h"
+#include "SaveState.h"
 
 extern NuonEnvironment nuonEnv;
 extern uint32 vdgCLUT[];
@@ -14,9 +15,10 @@ extern uint32 vdgCLUT[];
 FILE *commLogFile;
 #endif
 
+static uint32 currentTransmitID = 0;
+
 void DoCommBusController(void)
 {
-  static uint32 currentTransmitID = 0;
 
   bool bLocked = false;
   bool bPending = false;
@@ -170,4 +172,14 @@ void DoCommBusController(void)
   {
     currentTransmitID = ((currentTransmitID + 1) & 0x03U);
   }
+}
+
+void CommSaveState(StateWriter &w)
+{
+  w.Value(currentTransmitID);
+}
+
+bool CommLoadState(StateReader &r)
+{
+  return r.Value(currentTransmitID);
 }

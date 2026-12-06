@@ -1,6 +1,7 @@
 #include "NuonEnvironment.h"
 #include "Bios.h"
 #include "comm.h"
+#include "SaveState.h"
 
 extern NuonEnvironment nuonEnv;
 extern uint32 media_mpe;
@@ -104,4 +105,14 @@ void ExecuteSyscall(MPE &mpe, const uint32 syscall)
       }
       break;
   }
+}
+
+void SyscallSaveState(StateWriter &w)
+{
+  w.Value(WaitForInterruptList);
+}
+
+bool SyscallLoadState(StateReader &r)
+{
+  return r.Value(WaitForInterruptList);
 }

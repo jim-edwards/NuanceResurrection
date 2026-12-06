@@ -19,6 +19,11 @@
 #include "file.h"
 #include "mpe.h"
 #include "NuonEnvironment.h"
+#include "SaveState.h"
+#include <string>
+#ifndef _WIN32
+#define _dup2 dup2
+#endif
 #include "player_rom.h"
 
 extern NuonEnvironment nuonEnv;
@@ -60,6 +65,9 @@ struct stat
 */
 
 static int fileDescriptors[16] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
+// For save states: what each was opened as, the name inside the disc and the access flags
+static std::string fileNames[16];
+static int fileAccess[16];
 
 // Files of the DVD player's firmware ROM ("/rom/<name>", see player_rom.h), read from memory.
 // Their descriptors count from ROM_FD_BASE, out of the range of host file descriptors.
@@ -238,6 +246,8 @@ void FileOpen(MPE &mpe)
     if(_sopen_s(&fd, name, access, _SH_DENYNO, mode & (_S_IWRITE | _S_IREAD)) == 0 && fd != -1)
     {
       fileDescriptors[index] = fd;
+      fileNames[index] = pPath;
+      fileAccess[index] = access;
       mpe.regs[0] = fd;
       return;
     }
@@ -573,4 +583,65 @@ void FileUnlink(MPE &mpe)
   const char * const pPathname = (char *)nuonEnv.GetPointerToMemory(mpe.mpeIndex, pathname);
   MessageBox(NULL,pPathname,"Unimplemented File Call: FileUnlink",MB_OK);
 #endif
+}
+
+// Save states: the files by name inside the disc and position. The program knows them by the host's file
+// descriptor, so a load opens each file again under the same descriptor number
+void FileSaveState(StateWriter &w)
+{
+  for(int i = 0; i < 16; i++)
+  {
+    const int fd = fileDescriptors[i];
+    w.Value(fd);
+    if(fd == -1)
+      continue;
+    w.String(fileNames[i]);
+    w.Value(fileAccess[i]);
+    w.Value((int64)_lseek(fd, 0, SEEK_CUR));
+  }
+}
+
+bool FileLoadState(StateReader &r)
+{
+  for(int i = 0; i < 16; i++)
+    if(fileDescriptors[i] != -1)
+    {
+      _close(fileDescriptors[i]);
+      fileDescriptors[i] = -1;
+    }
+  for(int i = 0; i < 16 && r.ok; i++)
+  {
+    int fd = -1;
+    int64 pos = 0;
+    r.Value(fd);
+    if(fd == -1)
+      continue;
+    r.String(fileNames[i]);
+    r.Value(fileAccess[i]);
+    r.Value(pos);
+    if(!r.ok)
+      break;
+
+    std::string name = std::string(nuonEnv.GetDVDBase() ? nuonEnv.GetDVDBase() : "") + fileNames[i];
+    ConvertSeparatorCharacters(&name[0]);
+    int f;
+    if(_sopen_s(&f, name.c_str(), fileAccess[i] & ~(O_CREAT | O_TRUNC | O_EXCL), _SH_DENYNO, _S_IREAD | _S_IWRITE) != 0 || f == -1)
+    {
+      fprintf(stderr, "save state: cannot open %s again\n", name.c_str());
+      continue;
+    }
+    _lseek(f, (long)pos, SEEK_SET);
+    if(f != fd)
+    {
+      if(_dup2(f, fd) == -1)
+      {
+        fprintf(stderr, "save state: cannot open %s as file %d again\n", name.c_str(), fd);
+        _close(f);
+        continue;
+      }
+      _close(f);
+    }
+    fileDescriptors[i] = fd;
+  }
+  return r.ok;
 }

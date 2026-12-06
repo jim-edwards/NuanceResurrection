@@ -17,6 +17,7 @@
 void libretro_log_info(const char* text); // libretro.cpp
 #endif
 #include "video.h"
+#include "SaveState.h"
 //---------------------------------------------------------------------------
 
 extern NuonEnvironment nuonEnv;
@@ -2017,4 +2018,30 @@ void VideoCleanup()
   }
 #endif
   if(bUseSeparateThread) gfx_lock.unlock();
+}
+
+// Save states: the video setup VidConfig and VidSetup made, with what they worked out for drawing it, and
+// after a load the textures and display list set up afresh from it
+void VideoSaveState(StateWriter &w)
+{
+  w.Value(structMainDisplay); w.Value(structMainChannel); w.Value(structOverlayChannel);
+  w.Value(vdgCLUT); w.Value(bMainChannelActive); w.Value(bOverlayChannelActive);
+  w.Value(bCanDisplayVideo); w.Value(channelState);
+  w.Value(mainChannelScaleX); w.Value(mainChannelScaleY); w.Value(overlayChannelScaleX); w.Value(overlayChannelScaleY);
+}
+
+bool VideoLoadState(StateReader &r)
+{
+  r.Value(structMainDisplay); r.Value(structMainChannel); r.Value(structOverlayChannel);
+  r.Value(vdgCLUT); r.Value(bMainChannelActive); r.Value(bOverlayChannelActive);
+  r.Value(bCanDisplayVideo); r.Value(channelState);
+  r.Value(mainChannelScaleX); r.Value(mainChannelScaleY); r.Value(overlayChannelScaleX); r.Value(overlayChannelScaleY);
+  structMainChannelPrev.base = 0;
+  structMainChannelPrev.src_width = 0;
+  structOverlayChannelPrev.base = 0;
+  structOverlayChannelPrev.src_width = 0;
+  channelStatePrev = ~channelState;
+  videoTexInfo.bUpdateDisplayList = true;
+  videoTexInfo.bUpdateTextureStates = true;
+  return r.ok;
 }

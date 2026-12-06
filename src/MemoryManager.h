@@ -6,6 +6,9 @@
 using std::vector;
 using std::string;
 
+class StateWriter;
+class StateReader;
+
 struct FreeMemoryBlock
 {
   uint32 startAddress;
@@ -34,6 +37,10 @@ public:
     freeBlockVector.clear();
     allocatedBlockVector.clear();
   }
+
+  //Save states (SaveState.cpp)
+  void SaveState(StateWriter &w) const;
+  bool LoadState(StateReader &r);
 
 private:
   uint32 AlignAddress(const uint32 address, const uint32 alignment)

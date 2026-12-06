@@ -3,6 +3,9 @@
 
 #include "basetypes.h"
 
+class StateWriter;
+class StateReader;
+
 //16 Mbit = 2 MByte
 #define DEFAULT_EEPROM_SIZE (2 * 1024 * 1024)
 #define DEFAULT_NUM_SECTORS (39)
@@ -95,6 +98,9 @@ public:
   void LoadFromFile(const char * const fileName);
   void SaveToFile(const char * const fileName);
 
+  //Save states (SaveState.cpp)
+  void SaveState(StateWriter &w) const;
+  bool LoadState(StateReader &r);
   //A DVD player's firmware image (player_rom.h) in the flash instead of the saved contents.
   //The saved contents are set aside: they are what the save file is read into and written
   //from, and they come back with EndImage.

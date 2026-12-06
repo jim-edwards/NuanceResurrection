@@ -177,6 +177,10 @@ public:
       ((nuonAudioChannelMode & (ENABLE_AUDIO_DMA | ENABLE_SAMP_INT)) == (ENABLE_AUDIO_DMA | ENABLE_SAMP_INT));
   }
 
+  // Save states (SaveState.cpp): the sample interrupt's schedule
+  void SampleAudioSaveState(StateWriter &w) const;
+  void SampleAudioLoadState(StateReader &r);
+
   // Wall-clock duration, in microseconds, that one pushed audio period
   // (audioRingPeriodBytes = half the Nuon DMA buffer) represents when played
   // back at the real Nuon rate. The host must pace pushes at this interval, NOT

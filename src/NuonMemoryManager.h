@@ -15,6 +15,10 @@ public:
   void Init();
   void Add(const uint32 address, const uint32 numBytes, const uint32 flags);
 
+  //Save states (SaveState.cpp)
+  void SaveState(StateWriter &w) const;
+  bool LoadState(StateReader &r);
+
 private:
   MemoryManager mainBusMemoryManager;
   MemoryManager otherBusMemoryManager;
