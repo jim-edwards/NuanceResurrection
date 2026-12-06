@@ -18,3 +18,56 @@ milestone = "title"
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Bomb (Unknown) (Unl)"
+
+[[release.file]]
+name = "level1.pcm"
+size = 4646948
+crc32 = "e983faac"
+md5 = "5df7c7dc14c35ba64186d7c8252300a5"
+sha1 = "b94cc8cb539b17f413cc55a474bc55082bc740ba"
+source = "No-Intro"
+
+[[release.file]]
+name = "level2.pcm"
+size = 1755420
+crc32 = "7aead392"
+md5 = "b864f7ddc7d0586e12354f2f2b18f004"
+sha1 = "36b5ee951d460c6cde5b6b75b2a36af30fa67e65"
+source = "No-Intro"
+
+[[release.file]]
+name = "level3.pcm"
+size = 1365324
+crc32 = "7f2f7b97"
+md5 = "ae128a9974c679869d44e16dca90a4ad"
+sha1 = "856b0e5897f70a3973c74a02d1952dee87fd56df"
+source = "No-Intro"
+
+[[release.file]]
+name = "level4.pcm"
+size = 1820436
+crc32 = "4e37651b"
+md5 = "90982df9f364a014c841f9e453ceb191"
+sha1 = "8caf1cbdec0afa1dea749bb5ed16ec993c013710"
+source = "No-Intro"
+
+[[release.file]]
+name = "level5.pcm"
+size = 5119992
+crc32 = "36287d2b"
+md5 = "e0e2575f203264d89e2e89b6e1e4be0b"
+sha1 = "bf98ce6a10d118d5b796a253b85df96e56eb4cbe"
+source = "No-Intro"
+
+[[release.file]]
+name = "NUON.CD"
+size = 1412940
+crc32 = "8e3c545c"
+md5 = "ae4cf1dec9f8301b6ada63b64849d783"
+sha1 = "d4d0c2303c7ed44899796386d87aff46479636f2"
+source = "No-Intro"

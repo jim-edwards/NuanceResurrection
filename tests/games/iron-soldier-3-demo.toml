@@ -2,3 +2,8 @@ name = "Iron Soldier 3 demo"
 kind = "sampler"
 description = "A demo disc of Iron Soldier 3."
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Demo disc"

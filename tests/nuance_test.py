@@ -243,6 +243,13 @@ def check_spec(path, spec):
     for d in spec_demos(spec):
         if not (isinstance(d.get("start"), int) and isinstance(d.get("end"), int) and d["start"] < d["end"]):
             problems.append(f"demo {d['name']}: needs start and end frames, start first")
+    for r in spec.get("release", []):
+        if not r.get("name"):
+            problems.append("a [[release]] lacks a name")
+        for f in r.get("file", []):
+            missing = [k for k in ("name", "size", "crc32", "md5", "sha1") if k not in f]
+            if missing:
+                problems.append(f"release {r.get('name')}: a file lacks {', '.join(missing)}")
     for s in spec.get("shot", []):
         if s.get("milestone") and s["milestone"] not in MILESTONES:
             problems.append(f"shot {s.get('name')}: milestone must be one of {', '.join(MILESTONES)}")
@@ -956,6 +963,30 @@ def perf_summary(perf, before, changes, results):
     return lines + ([""] if flagged else ["No game got slower or bigger beyond the noise.", ""])
 
 
+def release_lines(spec):
+    """The ways a disc or file came out, each with the images or files known of it and their hashes."""
+    if not spec.get("release"):
+        return []
+    lines = ["## Releases and disc images", "",
+             "| Release | File | Size | CRC32 | MD5 | SHA-1 |", "|---|---|---|---|---|---|"]
+    for r in spec["release"]:
+        about = ", ".join([md(r["name"])] + [md(str(r[k])) for k in ("publisher", "year") if r.get(k)] +
+                          [f"{k} {md(str(r[k]))}" for k in ("serial", "barcode", "version") if r.get(k)])
+        if r.get("notes"):
+            about += f"<br><small>{md(r['notes'])}</small>"
+        files = r.get("file", [])
+        if not files:
+            lines.append(f"| {about} | not dumped yet | | | | |")
+        for n, f in enumerate(files):
+            source = f.get("source", "")
+            if source and f.get("url"):
+                source = f"[{md(source)}]({f['url']})"
+            name = f"`{f['name']}`" + (f"<br><small>{source}</small>" if source else "")
+            lines.append(f"| {about if n == 0 else ''} | {name} | {f['size']:,} | `{f['crc32']}` | `{f['md5']}` | "
+                         f"`{f['sha1']}` |")
+    return lines + [""]
+
+
 def demo_line(d):
     """A demo's comparison with its reference, for the tables."""
     if d.get("video_match") is None:
@@ -974,6 +1005,7 @@ def cmd_report(args):
     for i, s in specs.items():  # listed since the run: not tested
         if i not in results:
             results[i] = {"id": i, "name": s.get("name", i), "status": "missing", "checks": []}
+        results[i]["name"] = s.get("name", i)
     for i, r in results.items():  # with the specs as they are now: a known issue added since counts
         if r.get("demos") and i in specs:
             for d, sd in zip(r["demos"], spec_demos(specs[i])):
@@ -1178,6 +1210,7 @@ def cmd_report(args):
                        [p for d in r.get("demos", []) for p in d["problems"]] + \
                        ([r["demo_error"]] if r.get("demo_error") else [])
             lines += [f"- {md(p)}" for p in problems] + ([""] if problems else [])
+        lines += release_lines(spec)
         lines += ["## History", "", "| Release | Tested on | Tested | Demo loops alike | Speed |", "|---|---|---|---|---|"]
         for h in reversed(history):
             g = h["games"].get(i)

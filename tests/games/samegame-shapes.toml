@@ -28,3 +28,16 @@ end = 28822
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "SameGame - Shapes (USA)"
+
+[[release.file]]
+name = "NUON.CD"
+size = 1501680
+crc32 = "c29fdccd"
+md5 = "1c85eb7b82758c80e8506e54791274db"
+sha1 = "c3fe7404f47538f174892e6f2c591e48722f1ae8"
+source = "No-Intro"

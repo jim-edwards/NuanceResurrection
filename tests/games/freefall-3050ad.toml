@@ -17,3 +17,31 @@ frame = 1800
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
 text = "Unplayable. Will require MPEG playback, and proper reloading of code, etc."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Original"
+serial = "11102"
+barcode = "8 08340 11102 4"
+
+[[release.file]]
+name = "Freefall 3050 A.D. (USA, Europe).iso"
+size = 1149239296
+crc32 = "72ccddd3"
+md5 = "cea1427e00e2acbf7ff2dc2229f28973"
+sha1 = "d7a62e44edcffe0f32c684c8f7b270e0a5f3f24b"
+source = "Redump 59883"
+url = "https://redump.info/disc/59883"
+
+[[release]]
+name = "Limited Edition and Signature Edition reprints"
+publisher = "Songbird Productions"
+year = 2022
+notes = "The same game data as the original."
+
+[[release]]
+name = "Replacement disc"
+publisher = "Songbird Productions"
+year = 2024
+notes = "Free replacement for the reprint, which didn't work on the Toshiba SD2300."

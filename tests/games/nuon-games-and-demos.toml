@@ -3,3 +3,20 @@ kind = "sampler"
 description = "DragonShadow Industries and NUON-Dome's disc of homebrew games and SDK demos, sold from 2005 (Samsung DVD-N50x)."
 year = 2005
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Original"
+publisher = "DragonShadow Industries and NUON-Dome"
+year = 2005
+notes = "Only a zip of the disc is known."
+
+[[release.file]]
+name = "NUON Games & Demos Disc.zip"
+size = 47003074
+crc32 = "cee5b276"
+md5 = "e2416929740758912f11862df2ad5e55"
+sha1 = "7f184151f45984ba330a6d4465d25628547f3e63"
+source = "archive.org"
+url = "https://archive.org/details/nuon-games-demos-disc"

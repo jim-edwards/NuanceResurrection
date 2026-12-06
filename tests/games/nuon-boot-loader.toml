@@ -11,3 +11,24 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "NUON Boot Loader (USA) (Unl)"
+
+[[release.file]]
+name = "bootload.dat"
+size = 5501372
+crc32 = "fa583017"
+md5 = "e86fe2598b2f26bb35301e38db95e044"
+sha1 = "ff40407f40f855eef3b941926a161ae21612101d"
+source = "No-Intro"
+
+[[release.file]]
+name = "NUON.CD"
+size = 655016
+crc32 = "7487ece5"
+md5 = "976ea5a6040ed758ee9114277e11d85c"
+sha1 = "2378f61a2ec79737eb76a4d1acc8af11b44c37c6"
+source = "No-Intro"

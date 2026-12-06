@@ -1,9 +1,48 @@
 name = "The Next Tetris"
+file = "roms/the next tetris - toshiba sampler (11-1-2000) (usa).bin"
 kind = "commercial"
-description = "Sold only with Toshiba players."
-# No disc image to test yet: add file = "..." and shots when there is one
+description = "Only available with Toshiba players: bundled with the SD-2300, or by mail for sending its registration card back. A NUON and DVD-Video disc, with demos of Merlin Racing and Tempest 3000 and NUON videos too. Its volume label is Toshiba Sampler 11-1-2000, the name it also goes by."
+known_issue = "Black screen for 60 s; GameCompatibility.txt lists it as playable"
+
+[[shot]]
+name = "boot"
+frame = 600
+not_black = false
+
+[[shot]]
+name = "title"
+frame = 1800
 
 [[report]]
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable, very distorted music/speech."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Toshiba SD-2300 bundle and mail-in offer"
+version = "2.0"
+notes = "Volume label Toshiba Sampler 11-1-2000."
+
+[[release.file]]
+name = "Next Tetris, The (USA).iso"
+size = 2678063104
+crc32 = "c5aa3f49"
+md5 = "50b98e7511f1fea5a2eaae49083494af"
+sha1 = "a66759d1d3afb9d84ef9e566aef93a94d5617784"
+source = "Redump 90018"
+url = "https://redump.info/disc/90018"
+
+[[release]]
+name = "Game-only image"
+notes = "Not a factory disc: the Toshiba disc's tnt.cof, tnt.n16 and tnt.dat, with the game as NUON.RUN so it starts straight away instead of in the disc's menu."
+
+[[release.file]]
+name = "The Next Tetris.mdf"
+size = 424869888
+crc32 = "ebfe8cc7"
+md5 = "1d83be5ec55da40fcabfbaa4519c2e93"
+sha1 = "a24bbaec6b50100ef4bebea9dd6ce46d93d85146"
+source = "archive.org"
+url = "https://archive.org/details/the-next-tetris-nuon"

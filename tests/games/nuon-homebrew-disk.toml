@@ -12,3 +12,18 @@ not_black = false
 name = "title"
 frame = 1800
 milestone = "title"
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "NUON Homebrew Disk (World) (Unl)"
+year = 2022
+notes = "Compiled by EdgeConnector; also on archive.org as HOMEBREW.iso, the same image."
+
+[[release.file]]
+name = "NUON Homebrew Disk (World) (Homebrew).iso"
+size = 64684032
+crc32 = "c0832a43"
+md5 = "5190b7385a2735aa70d95c3555d57c3a"
+sha1 = "22a653d3d7e3f3f23e11250e61b6da93b19847b9"
+source = "No-Intro"

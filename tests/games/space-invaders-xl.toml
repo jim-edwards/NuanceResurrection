@@ -43,3 +43,20 @@ end = 30432
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Original"
+serial = "11109"
+barcode = "8 08340 11109 3"
+notes = "Also titled Space Invaders XL Special Edition."
+
+[[release.file]]
+name = "Space Invaders XL (USA).iso"
+size = 308281344
+crc32 = "d0e3da75"
+md5 = "56238b7013437e4c31bcaa27c17e8c2a"
+sha1 = "aabb131cd0700581405d685721961283bec7b6a7"
+source = "Redump 93562"
+url = "https://redump.info/disc/93562"

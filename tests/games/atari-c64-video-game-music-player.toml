@@ -12,3 +12,16 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Atari & C64 Video Game Music Player (Unknown) (Unl)"
+
+[[release.file]]
+name = "NUON.CD"
+size = 4550196
+crc32 = "05416a1e"
+md5 = "9d20c49d8adf879ddb20922fc454d090"
+sha1 = "dd93177384162a84011eb2f440f3d76d3ecf1b02"
+source = "No-Intro"

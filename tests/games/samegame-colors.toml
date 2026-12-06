@@ -33,3 +33,16 @@ end = 32046
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "SameGame - Colors (USA)"
+
+[[release.file]]
+name = "NUON.CD"
+size = 1364464
+crc32 = "d733a71b"
+md5 = "03c3f6dbe5653960c643c6e90fc9e8b6"
+sha1 = "0f641497551d0f1a497ff3f53da8c2c258652100"
+source = "No-Intro"

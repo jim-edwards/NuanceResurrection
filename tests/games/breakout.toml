@@ -17,3 +17,16 @@ milestone = "title"
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Breakout (Unknown) (Unl)"
+
+[[release.file]]
+name = "NUON.CD"
+size = 788592
+crc32 = "cc1ce4eb"
+md5 = "2d716e4c4b9fa40c278de3394f22a3a1"
+sha1 = "3ec253d6932f6278b5232df376b971e55471cf1d"
+source = "No-Intro"

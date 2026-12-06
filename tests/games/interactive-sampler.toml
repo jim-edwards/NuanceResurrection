@@ -2,3 +2,19 @@ name = "Interactive Sampler"
 kind = "sampler"
 description = "The Spring 2000 Interactive Sampler with the 'Spring 2000' text removed."
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Bundled with Samsung players"
+version = "1.3 #2"
+notes = "Volume label SAMSUNG 1.3 SAMPLE DISC."
+
+[[release.file]]
+name = "Interactive Sampler (USA).iso"
+size = 2509242368
+crc32 = "4964b390"
+md5 = "77e73a796140c9f5431cc8e478044673"
+sha1 = "1467660bbf00deb5909db444abc30662e43ebbd8"
+source = "Redump 121263"
+url = "https://redump.info/disc/121263"

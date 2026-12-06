@@ -17,3 +17,16 @@ milestone = "title"
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Close to perfect."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Pac-Man (USA) (Unl)"
+
+[[release.file]]
+name = "NUON.CD"
+size = 1204548
+crc32 = "ada26838"
+md5 = "86d2b4e3f6597784a0b4948fd9605857"
+sha1 = "acf3720b69453387182b16f812658933f514de4e"
+source = "No-Intro"

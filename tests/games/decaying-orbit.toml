@@ -17,3 +17,16 @@ frame = 1800
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Decaying Orbit (USA) (Unl)"
+
+[[release.file]]
+name = "NUON.CD"
+size = 1943416
+crc32 = "005eda12"
+md5 = "99d7660db49e78d9be04b67c0bab8022"
+sha1 = "8ce1bbac43d004f5dde5e9d8d87c028ea3a6fea9"
+source = "No-Intro"

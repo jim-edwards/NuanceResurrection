@@ -3,3 +3,9 @@ kind = "sampler"
 description = "30 hand-numbered discs given away at PhillyClassic 5: three homebrew games behind a boot loader."
 year = 2004
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Given away at PhillyClassic 5"
+year = 2004

@@ -17,3 +17,38 @@ frame = 1800
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Original: hangs."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Doom (Unknown) (Unl)"
+
+[[release.file]]
+name = "doom1.wad"
+size = 4196020
+crc32 = "331ebf07"
+md5 = "5f4eb849b1af12887dec04a2a12e5e62"
+sha1 = "c6612ac5a8ac2e2a1d707f9b2869af820efb7c50"
+source = "No-Intro"
+
+[[release.file]]
+name = "NUON.CD"
+size = 679628
+crc32 = "65de4717"
+md5 = "218e29e82912f3aebecddee6e4d66096"
+sha1 = "5c238f7845c205c4f9819c0a7f9ce040040fbf05"
+source = "No-Intro"
+
+[[release]]
+name = "NUON DOOM on DVD"
+year = 2022
+notes = "A different build, signed to run from a DVD."
+
+[[release.file]]
+name = "DOOM_DVD.iso"
+size = 5668864
+crc32 = "0180318c"
+md5 = "bf113a382e344a67f6a28f5dd11943b3"
+sha1 = "acd3efc9c64c0bbda518492ed6310a22660de5f8"
+source = "archive.org"
+url = "https://archive.org/details/doom-dvd"

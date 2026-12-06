@@ -17,3 +17,42 @@ frame = 1800
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
 text = "Unplayable. Will require MPEG playback, and proper reloading of code, etc."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Original"
+serial = "11104"
+barcode = "8 08340 11104 8"
+notes = "Recalled for not working on some players."
+
+[[release.file]]
+name = "Iron Soldier 3 (USA).iso"
+size = 1863319552
+crc32 = "9d58b4c8"
+md5 = "330ec825dc3dfe8656531ff22a20d2d8"
+sha1 = "c8d21af0958ae534f4896d589c8acfa3392fd3fd"
+source = "Redump 59885"
+url = "https://redump.info/disc/59885"
+
+[[release]]
+name = "Reprint"
+publisher = "Songbird Productions"
+year = 2021
+serial = "11104"
+notes = "Redump: the extracted data is the same as the original release's."
+
+[[release.file]]
+name = "Iron Soldier 3 (USA) (Songbird).iso"
+size = 1862336512
+crc32 = "8387a00e"
+md5 = "b2d00297f63c3b799020009fce2101ef"
+sha1 = "d7992ae070de859a83f1b4bbfaf848202c1a8573"
+source = "Redump 98083"
+url = "https://redump.info/disc/98083"
+
+[[release]]
+name = "Replacement disc"
+publisher = "Songbird Productions"
+year = 2024
+notes = "Free replacement for the reprint, which didn't work on the Toshiba SD2300."

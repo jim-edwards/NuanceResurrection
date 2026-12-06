@@ -11,3 +11,16 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Atari 800 Emulator (Unknown) (Unl)"
+
+[[release.file]]
+name = "NUON.CD"
+size = 690540
+crc32 = "6ae35cbc"
+md5 = "f845263e314d852e4ef1dd8f5ef8328b"
+sha1 = "f3ed8258f276e6b355b426d7d767c4861e482cbd"
+source = "No-Intro"

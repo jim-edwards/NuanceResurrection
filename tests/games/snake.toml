@@ -17,3 +17,16 @@ frame = 1800
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Hangs."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Snake (USA) (Unl)"
+
+[[release.file]]
+name = "NUON.CD"
+size = 2872992
+crc32 = "1e24f5ac"
+md5 = "94d67dd5cc37c33987be1aecbebb2094"
+sha1 = "44f2b00a8cd52d1e4cc639298a45ac32fad331f9"
+source = "No-Intro"
