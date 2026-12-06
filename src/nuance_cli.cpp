@@ -34,6 +34,7 @@
 #include "comm.h"
 #include "ExecuteMEM.h"
 #include "FrameLoop.h"
+#include "InputScript.h"
 #include "GLWindow.h"
 #include "joystick.h"
 #include "mpe.h"
@@ -127,14 +128,6 @@ struct Options
   std::string watch;                // ADDR[:LEN[:FRAME]]
 };
 
-struct ScriptEvent
-{
-  enum Type { HOLD, RELEASE, SHOT, END } type;
-  uint64 frame;
-  uint16 buttons;
-  std::string name;
-};
-
 struct Shot
 {
   uint64 frame;
@@ -142,34 +135,13 @@ struct Shot
   bool ok;
 };
 
-static const struct { const char* name; uint16 bits; } buttonNames[] = {
-  {"UP", CTRLR_DPAD_UP}, {"DOWN", CTRLR_DPAD_DOWN}, {"LEFT", CTRLR_DPAD_LEFT}, {"RIGHT", CTRLR_DPAD_RIGHT},
-  {"A", CTRLR_BUTTON_A}, {"B", CTRLR_BUTTON_B}, {"START", CTRLR_BUTTON_START}, {"NUON", CTRLR_BUTTON_NUON},
-  {"L", CTRLR_BUTTON_L}, {"R", CTRLR_BUTTON_R},
-  {"C_UP", CTRLR_BUTTON_C_UP}, {"C_DOWN", CTRLR_BUTTON_C_DOWN}, {"C_LEFT", CTRLR_BUTTON_C_LEFT}, {"C_RIGHT", CTRLR_BUTTON_C_RIGHT},
-};
-
-static bool ButtonFromName(std::string name, uint16 &bits)
-{
-  std::transform(name.begin(), name.end(), name.begin(), ::toupper);
-  if (name.rfind("DPAD_", 0) == 0)
-    name = name.substr(5);
-  for (const auto &b : buttonNames)
-    if (name == b.name)
-    {
-      bits = b.bits;
-      return true;
-    }
-  return false;
-}
-
 static void Usage()
 {
   fprintf(stderr,
     "usage: nuance-cli [options] <game>\n"
     "  <game> is anything the frontends load: .cof, .cd, .run, .iso, .chd, .zip, ...\n"
     "  --frames N          run N frames (1/60 s of emulated time each), default 600\n"
-    "  --script FILE       frame-stamped input and screenshot script (see README.md)\n"
+    "  --script FILE       frame-stamped input and screenshot script (see InputScript.h, README.md)\n"
     "  --shot-every N      also save a screenshot every N frames\n"
     "  --out DIR           where screenshots and dumps go, default .\n"
     "  --report FILE       write the JSON report there instead of stdout\n"
@@ -237,77 +209,6 @@ static bool ParseArgs(int argc, char *argv[], Options &opt)
     else { fprintf(stderr, "only one game, please\n"); return false; }
   }
   return !opt.game.empty();
-}
-
-// One command per line: <frame> <command> [args], commands in the order given. # starts a comment.
-//   <frame> hold <button>...      press and keep holding
-//   <frame> release <button>...   let go (release all = every button)
-//   <frame> press <button> [n]    hold for n frames (default 2), then release
-//   <frame> shot <name>           save <out>/<name>.png
-//   <frame> end                   stop here
-static bool LoadScript(const std::string &file, std::vector<ScriptEvent> &events)
-{
-  FILE *f = fopen(file.c_str(), "r");
-  if (!f)
-  {
-    fprintf(stderr, "cannot open script %s\n", file.c_str());
-    return false;
-  }
-  char line[512];
-  int lineNo = 0;
-  bool ok = true;
-  while (ok && fgets(line, sizeof(line), f))
-  {
-    lineNo++;
-    if (char *hash = strchr(line, '#'))
-      *hash = '\0';
-    std::vector<std::string> tok;
-    for (char *t = strtok(line, " \t\r\n"); t; t = strtok(nullptr, " \t\r\n"))
-      tok.push_back(t);
-    if (tok.empty())
-      continue;
-    auto fail = [&](const char *why) { fprintf(stderr, "%s:%d: %s\n", file.c_str(), lineNo, why); ok = false; };
-    char *end = nullptr;
-    const uint64 frame = strtoull(tok[0].c_str(), &end, 10);
-    if (*end || tok.size() < 2) { fail("expected <frame> <command>"); break; }
-    const std::string &cmd = tok[1];
-    if (cmd == "hold" || cmd == "release" || cmd == "press")
-    {
-      uint16 bits = 0;
-      size_t last = tok.size();
-      uint64 pressFrames = 2;
-      if (cmd == "press" && tok.size() == 4 && isdigit((unsigned char)tok[3][0]))
-      {
-        pressFrames = strtoull(tok[3].c_str(), nullptr, 10);
-        last = 3;
-      }
-      for (size_t i = 2; i < last; i++)
-      {
-        uint16 b;
-        if (cmd == "release" && tok[i] == "all")
-          bits = 0xFFFF;
-        else if (ButtonFromName(tok[i], b))
-          bits |= b;
-        else { fail(("unknown button " + tok[i]).c_str()); break; }
-      }
-      if (!ok) break;
-      if (cmd == "release")
-        events.push_back({ScriptEvent::RELEASE, frame, bits, ""});
-      else
-        events.push_back({ScriptEvent::HOLD, frame, bits, ""});
-      if (cmd == "press")
-        events.push_back({ScriptEvent::RELEASE, frame + pressFrames, bits, ""});
-    }
-    else if (cmd == "shot" && tok.size() == 3)
-      events.push_back({ScriptEvent::SHOT, frame, 0, tok[2]});
-    else if (cmd == "end")
-      events.push_back({ScriptEvent::END, frame, 0, ""});
-    else
-      fail(("unknown command " + cmd).c_str());
-  }
-  fclose(f);
-  std::stable_sort(events.begin(), events.end(), [](const ScriptEvent &a, const ScriptEvent &b) { return a.frame < b.frame; });
-  return ok;
 }
 
 // Offscreen GL: an EGL context without any window, drawing into a framebuffer object
@@ -560,8 +461,8 @@ int main(int argc, char *argv[])
     return EXIT_USAGE;
   }
 
-  std::vector<ScriptEvent> events;
-  if (!opt.script.empty() && !LoadScript(opt.script, events))
+  ScriptPlayer script;
+  if (!opt.script.empty() && !LoadInputScript(opt.script, script.events))
     return EXIT_SCRIPT_FAILED;
 
   // Everything given relative to where we were started, before moving to the BIOS directory
@@ -651,8 +552,6 @@ int main(int argc, char *argv[])
   const uint64 emulatedStart = useconds_since_start();
   double captureCpu = 0; // screenshots and video frames, which a game's own speed doesn't include
   uint64 audioFrames = 0;
-  uint16 held = 0;
-  size_t nextEvent = 0;
   std::vector<Shot> shots;
   ExitCode result = EXIT_DONE;
   bool scriptEnd = false;
@@ -759,19 +658,10 @@ int main(int argc, char *argv[])
       break;
     }
 
-    for (; nextEvent < events.size() && events[nextEvent].frame <= frame; nextEvent++)
-    {
-      const ScriptEvent &e = events[nextEvent];
-      switch (e.type)
-      {
-      case ScriptEvent::HOLD: held |= e.buttons; break;
-      case ScriptEvent::RELEASE: held &= ~e.buttons; break;
-      case ScriptEvent::SHOT: takeShot(e.name); break;
-      case ScriptEvent::END: scriptEnd = true; break;
-      }
-    }
+    if (!script.Frame(frame, takeShot))
+      scriptEnd = true;
     if (controller)
-      controller[1].buttons = SwapBytes(held);
+      script.Apply(controller[1]);
 
     if (videoOut && frame >= opt.videoFrom && frame <= opt.videoTo)
     {

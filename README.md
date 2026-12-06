@@ -404,11 +404,14 @@ Exit codes: 0 ran all frames, 2 load failed, 3 all MPEs halted, 4 breakpoint (`-
 660  press START             # hold START for 2 frames (press <button> <n> for n frames)
 900  hold  RIGHT A           # hold until released
 960  release all
+980  stick 127 0             # analog stick fully right (x y, -128..127, right and up positive)
+990  stick 0 0               # and back to the centre
 1000 shot  title
 1500 end                     # stop here
 ```
 
-Buttons: `UP DOWN LEFT RIGHT A B START NUON L R C_UP C_DOWN C_LEFT C_RIGHT`.
+Buttons: `UP DOWN LEFT RIGHT A B START NUON L R C_UP C_DOWN C_LEFT C_RIGHT`. The script drives
+controller 1.
 
 ## printf Debugging (kprintf) Support
 
