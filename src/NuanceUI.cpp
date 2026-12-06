@@ -25,6 +25,8 @@ extern bool bQuit;
 extern bool Load(const char* file);
 extern bool bRun;
 extern void RecordShotMarker();
+extern void SaveQuickState();
+extern void LoadQuickState();
 
 #include "comm.h"
 
@@ -988,6 +990,11 @@ bool NuanceUI_ProcessEvent(void* event)
                 }
             }
             return true; // consume the key — don't pass to the game
+        }
+
+        if (xev->xkey.state & ShiftMask) {
+            if (key == XK_F5) { SaveQuickState(); return true; } // save state
+            if (key == XK_F7) { LoadQuickState(); return true; } // load state
         }
 
         switch (key) {
