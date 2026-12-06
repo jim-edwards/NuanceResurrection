@@ -697,9 +697,9 @@ def cmd_compare(args):
 #
 # Each game runs on its own, the same number of frames, a few times over and without GL (whose driver
 # would add a couple of hundred MB of its own). nuance-cli measures the CPU time its emulation took
-# and the most memory it had. Speed is emulated
-# seconds per CPU second, so a NUON's own speed is 1 and higher is better. The median of the runs counts;
-# their spread says how much of a change is noise. Figures only compare between runs on the same machine.
+# and the most memory it had. Speed is emulated seconds per CPU second, so a NUON's own speed is 1 and
+# higher is better. The median of the runs counts; their spread (median distance from it) says how much
+# of a change is noise. Figures only compare between runs on the same machine.
 
 BENCH_SLOWER = 0.05   # flagged when a game is this much slower ...
 BENCH_MEMORY = 0.10   # ... or takes this much more memory than in the baseline
@@ -736,15 +736,17 @@ def bench_game(spec, cli, games_dir, out, frames, repeat, cli_args=()):
         runs.append(report["perf"])
     speeds = [r["speed"] for r in runs]
     speed = statistics.median(speeds)
+    # spread: the runs' median distance from the median, which one run slowed down by something else on
+    # the machine hardly moves
     return {"name": spec.get("name", spec["id"]), "result": "done", "frames": frames, "runs": len(runs),
-            "speed": round(speed, 4), "spread": round((max(speeds) - min(speeds)) / speed, 4),
+            "speed": round(speed, 4), "spread": round(statistics.median(abs(v - speed) for v in speeds) / speed, 4),
             "cpu_seconds": round(statistics.median(r["emulation_cpu_seconds"] for r in runs), 3),
             "max_rss_kb": max(r["max_rss_kb"] for r in runs)}
 
 
 def bench_changes(now, before, slower=BENCH_SLOWER, memory=BENCH_MEMORY):
     """{game id: (speed change, memory change, flags)} for the games measured in both. A slowdown counts
-    when it is more than `slower` and more than the two runs' spreads together."""
+    when it is more than `slower` and more than twice the two measurements' spreads together."""
     out = {}
     for i, g in now.get("games", {}).items():
         b = before.get("games", {}).get(i)
@@ -753,7 +755,7 @@ def bench_changes(now, before, slower=BENCH_SLOWER, memory=BENCH_MEMORY):
         speed = g["speed"] / b["speed"] - 1
         mem = g["max_rss_kb"] / b["max_rss_kb"] - 1
         flags = []
-        if -speed > max(slower, g["spread"] + b["spread"]):
+        if -speed > max(slower, 2 * (g["spread"] + b["spread"])):
             flags.append("slower")
         if mem > memory:
             flags.append("more memory")
@@ -1096,7 +1098,8 @@ def cmd_report(args):
                  f"{md(perf['host'])}.", "",
                  f"- **Speed** is emulated time per second of CPU time over the first {perf['frames']} frames "
                  f"({clock(perf['frames'])}), the median of {perf['repeat']} runs: 1× is as fast as a NUON, higher "
-                 "is faster. ± is how far apart the runs were, which is about how much of a change is noise.",
+                 "is faster. ± is how far the runs typically were from that, which is about how much of a change "
+                 "is noise.",
                  "- **Memory** is the most the emulator process took, without the graphics driver.",
                  f"- ⚠️ marks a game more than {BENCH_SLOWER:.0%} slower (and more than the noise), or taking more than "
                  f"{BENCH_MEMORY:.0%} more memory, than in the release compared with.", ""]
