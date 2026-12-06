@@ -1,5 +1,49 @@
 name = "Planet of the Apes"
 kind = "movie"
-description = "20th Century Fox, the 2001 film. A later pressing (UPC 024543028987) fixed a broken link to the NUON features."
+description = "20th Century Fox, the 2001 film."
 year = 2001
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "NUON-Enhanced 2-Disc Special Edition"
+publisher = "20th Century Fox"
+barcode = "0 24543 02896 3, 0 24543 02897 0, 0 24543 03173 4"
+
+[[release.file]]
+name = "Planet of the Apes (USA, Canada) (En,Es) (Disc 1) (2-Disc Special Edition) (Nuon).iso"
+size = 8349644800
+crc32 = "14d52d9e"
+md5 = "b8e8168e0e7addadbc88eca9fc274210"
+sha1 = "e8d3876cdb6338400709f4ee42f753debce52fcd"
+source = "Redump 96341"
+url = "https://redump.info/disc/96341"
+
+[[release.file]]
+name = "Planet of the Apes (USA) (En,Es) (Disc 2) (2-Disc Special Edition) (Nuon).iso"
+size = 8278697984
+crc32 = "9491c13d"
+md5 = "918e9140021d5d757d44a81a8eaab203"
+sha1 = "d1e8154f5473d3e8d2954527f9e78493e3de864d"
+source = "Redump 105566"
+url = "https://redump.info/disc/105566"
+
+[[release]]
+name = "Original, NUON-Enhanced"
+publisher = "20th Century Fox"
+barcode = "0 24543 04095 8, 0 24543 04096 5"
+
+[[release.file]]
+name = "Planet of the Apes (USA, Canada) (En,Es) (Nuon).iso"
+size = 8349644800
+crc32 = "5710a787"
+md5 = "1b1fc083a84c9435c23d5c19bcd460f9"
+sha1 = "650e7ccf642a51a73d6b0f3108c6203f89927592"
+source = "Redump 102239"
+url = "https://redump.info/disc/102239"
+
+[[release]]
+name = "Bug-free version"
+barcode = "0 24543 02898 7"
+notes = "Fixes a broken link to the NUON features (Wikipedia)."

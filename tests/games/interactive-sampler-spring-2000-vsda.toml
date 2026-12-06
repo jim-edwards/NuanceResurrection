@@ -3,3 +3,8 @@ kind = "sampler"
 description = "VM Labs' NUON demo disc, VSDA edition."
 year = 2000
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "VSDA Edition"

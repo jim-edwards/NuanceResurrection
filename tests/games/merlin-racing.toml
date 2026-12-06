@@ -36,3 +36,19 @@ end = 17165
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable, BUT some screen corruption when watching the Adventure intro, and minor gfx glitches during the race. Also some sporadic hangs or crashes (regression??)."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Original"
+serial = "11103"
+barcode = "8 08340 11103 1"
+
+[[release.file]]
+name = "Merlin Racing (USA, Europe).iso"
+size = 517996544
+crc32 = "ca87fe8b"
+md5 = "f8da1c4e727938b7675be5e843af7d09"
+sha1 = "a225cb4c09065dfb27a8ac94642b2f15c6233221"
+source = "Redump 59882"
+url = "https://redump.info/disc/59882"

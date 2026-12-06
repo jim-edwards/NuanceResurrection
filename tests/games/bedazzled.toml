@@ -2,3 +2,19 @@ name = "Bedazzled"
 kind = "movie"
 description = "20th Century Fox, the 2000 film. The first NUON-enhanced DVD."
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "NUON-Enhanced Special Edition"
+publisher = "20th Century Fox"
+barcode = "0 24543 00813 2, 0 24543 00814 9"
+
+[[release.file]]
+name = "Bedazzled (USA) (En,Fr,Es) (Nuon).iso"
+size = 8046176256
+crc32 = "62f6e1b0"
+md5 = "969282271fdc2eeaee0862ddc71c0eba"
+sha1 = "ea1318ba4bfd79d38a35ecf42354f3357aa18cd8"
+source = "Redump 102220"
+url = "https://redump.info/disc/102220"

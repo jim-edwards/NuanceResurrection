@@ -24,3 +24,17 @@ intro = true
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Bundled with the Samsung DVD-N591 (Korea)"
+
+[[release.file]]
+name = "Jjangguneun Monmallyeo 3 - Doraon Jjanggu (Korea).iso"
+size = 2925527040
+crc32 = "90a28014"
+md5 = "0d763182236b9b2340105273f11cb389"
+sha1 = "164b3b193f5b1b30b3d18b6bca7554a38721f6cd"
+source = "Redump 109604"
+url = "https://redump.info/disc/109604"

@@ -17,3 +17,16 @@ frame = 1800
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Hangs."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Ambient Monsters (Unknown) (Unl)"
+
+[[release.file]]
+name = "NUON.CD"
+size = 4047396
+crc32 = "dd759d57"
+md5 = "16809838a534aba3d0d748276bd5bcda"
+sha1 = "298c457442076e84d791556e55cfd9894befb262"
+source = "No-Intro"

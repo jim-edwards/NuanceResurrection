@@ -3,3 +3,9 @@ kind = "homebrew"
 description = "gwald's port of Noel Rojas Oliveras' Net Yaroze game, with DragonShadow's Yaroze wrapper; free on itch.io."
 year = 2024
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Free download on itch.io"
+year = 2024

@@ -17,3 +17,24 @@ frame = 1800
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Aries3: close to perfect."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Doom (Unknown) (Aries 3) (Unl)"
+
+[[release.file]]
+name = "doom1.wad"
+size = 4196020
+crc32 = "331ebf07"
+md5 = "5f4eb849b1af12887dec04a2a12e5e62"
+sha1 = "c6612ac5a8ac2e2a1d707f9b2869af820efb7c50"
+source = "No-Intro"
+
+[[release.file]]
+name = "NUON.CD"
+size = 695784
+crc32 = "09004141"
+md5 = "cd5e48419d95869ab7eaa769e1291a35"
+sha1 = "e62af18fe070f812a10b8361f3b85d08feca05d9"
+source = "No-Intro"

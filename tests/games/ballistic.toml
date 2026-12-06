@@ -28,3 +28,17 @@ end = 5973
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
 text = "Close to perfect."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Bundled with the Samsung Extiva DVD-N2000"
+
+[[release.file]]
+name = "Ballistic (USA, Europe).iso"
+size = 187695104
+crc32 = "32bfe561"
+md5 = "5a59c335feb5e8e32b03ef528e2408f5"
+sha1 = "dda2bee3eb418271abd3b032e80200980f7e7f74"
+source = "Redump 53358"
+url = "https://redump.info/disc/53358"

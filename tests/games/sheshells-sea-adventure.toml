@@ -17,3 +17,80 @@ milestone = "title"
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Sheshell's Sea Adventure (Unknown) (Unl)"
+
+[[release.file]]
+name = "NUON.CD"
+size = 2968776
+crc32 = "63891aa6"
+md5 = "fb1cbb14f394ef19e7f94ac9d0eb6fbe"
+sha1 = "217dc4a75035e79353e83f6efbb16d93a3b8f354"
+source = "No-Intro"
+
+[[release.file]]
+name = "SONG1.PCM"
+size = 4216472
+crc32 = "7f690eaf"
+md5 = "699170ec77e375603565337fa5339780"
+sha1 = "2841e71e8696a6a054f855e22a53b9bdb2e6607e"
+source = "No-Intro"
+
+[[release.file]]
+name = "SONG2.PCM"
+size = 5141824
+crc32 = "1a1edcd9"
+md5 = "36401f7fc43014247cc9f4fb9de2a637"
+sha1 = "c9d4d289b3eb00fb30b3f5f36264a4718ab5e287"
+source = "No-Intro"
+
+[[release.file]]
+name = "SONG3.PCM"
+size = 2048000
+crc32 = "79cb661e"
+md5 = "8cbbaa414b13c65f74a7a1782793c3d3"
+sha1 = "5acc2f4ece719b68cdfd9b48756e309912bfb658"
+source = "No-Intro"
+
+[[release.file]]
+name = "SONG4.PCM"
+size = 4201032
+crc32 = "7be47ff8"
+md5 = "cff3722fa34b5e792759693d68f0ed6c"
+sha1 = "32b8bf5403290009e0e4d56dcc7b8b56f2d791e2"
+source = "No-Intro"
+
+[[release.file]]
+name = "SONG5.PCM"
+size = 2560140
+crc32 = "e18e9487"
+md5 = "d167f34b7fff6eb1a78c3e29506f1e0f"
+sha1 = "bea6adaa098f5a35b6c557a211f31192408ae726"
+source = "No-Intro"
+
+[[release.file]]
+name = "SONG6.PCM"
+size = 1181536
+crc32 = "ce85020b"
+md5 = "7c1c234a9adbb9ac2ea94e8ebe6dad07"
+sha1 = "940522d621d69449143022b2c130ee11afc8b49d"
+source = "No-Intro"
+
+[[release.file]]
+name = "SONG7.PCM"
+size = 1755428
+crc32 = "4cd67e8d"
+md5 = "d147bf2e0d99b189ca4055ca7bcdcb58"
+sha1 = "a73879ed6c58d3fabb1c50a1c45cacc13236d196"
+source = "No-Intro"
+
+[[release.file]]
+name = "SONG8.PCM"
+size = 2048000
+crc32 = "6c17af03"
+md5 = "895264512331d2d9fb204455cde9394d"
+sha1 = "64cfc9244f13b53d3a6d84472f9ea95a90b69101"
+source = "No-Intro"

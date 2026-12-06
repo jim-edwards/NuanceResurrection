@@ -2,3 +2,17 @@ name = "Katapila"
 kind = "homebrew"
 description = "On the NUON Homebrew Disk (KATAPILA.COF)."
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "On the NUON Homebrew Disk"
+year = 2022
+
+[[release.file]]
+name = "NUON/katapila.cof"
+size = 1333592
+crc32 = "42a15840"
+md5 = "9f85bbb0b44589305143153aedce0a68"
+sha1 = "12c81f6dfa7ac26ce9fa059d454abd2c95d69726"
+source = "NUON Homebrew Disk"

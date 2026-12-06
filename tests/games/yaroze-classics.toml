@@ -17,3 +17,24 @@ frame = 1800
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "\"Crashes\"."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Yaroze Classics (USA) (Unl)"
+
+[[release.file]]
+name = "bootload.dat"
+size = 5785068
+crc32 = "81f2f6dd"
+md5 = "d6ad0de17af3a5778e46e4b9ad822c3b"
+sha1 = "ea2d9648a51eeef093bfad5ced1692dd45a923bb"
+source = "No-Intro"
+
+[[release.file]]
+name = "NUON.CD"
+size = 780068
+crc32 = "0ce82b42"
+md5 = "459f4e871738d32cc17d292157bb7474"
+sha1 = "085290aa89a8ce0db9e2bd5fe596a5103dfde696"
+source = "No-Intro"

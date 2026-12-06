@@ -12,3 +12,16 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "NUON Synth Jukebox (USA) (Unl)"
+
+[[release.file]]
+name = "NUON.CD.1"
+size = 2716048
+crc32 = "0a0248c9"
+md5 = "a992e26fa1e6e2058ad41b3b27178aca"
+sha1 = "a208e279d9fac7c4e1d404d2d51b9ea5a87ae099"
+source = "No-Intro"

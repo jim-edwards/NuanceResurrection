@@ -67,3 +67,26 @@ end = 34752
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable. (Hangs if dynamic compilation is enabled and MPE3PacketHack disabled, on entering level select.)"
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Original"
+publisher = "Hasbro Interactive"
+serial = "11101"
+barcode = "8 08340 11101 7"
+
+[[release.file]]
+name = "Tempest 3000 (USA, Europe).iso"
+size = 743440384
+crc32 = "d54d445a"
+md5 = "2edceb559f903ce8b65519cfc697b82a"
+sha1 = "6afe029177b3c4afeeea294324bc2aaf0f624e48"
+source = "Redump 59884"
+url = "https://redump.info/disc/59884"
+
+[[release]]
+name = "Limited Edition reprint"
+publisher = "Songbird Productions, with Atari"
+year = 2024
+notes = "The same game data as the original."

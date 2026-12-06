@@ -3,3 +3,19 @@ kind = "sampler"
 description = "VM Labs' NUON demo disc."
 year = 2000
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Bundled with the Samsung DVD-N2000"
+version = "1.1"
+notes = "Volume label NUON Demo Disc 1.1."
+
+[[release.file]]
+name = "Interactive Sampler - Spring 2000 (USA).iso"
+size = 2262827008
+crc32 = "254b2811"
+md5 = "78b8f2531ed991d53bc91ae4a46b14a6"
+sha1 = "17af8c439dbd81b1e94819b5d1a9edfecd20e51d"
+source = "Redump 94043"
+url = "https://redump.info/disc/94043"

@@ -140,6 +140,20 @@ status = "playable"          # not-loading, black-screen, boots, title, in-game,
 version = "0.6.8"
 notes = "Shown in the table"
 
+[[release]]                  # each way the disc or file came out: listed on its page with the known images
+name = "Original"
+publisher = "Hasbro Interactive"   # optional, and so are year, serial, barcode, version and notes
+serial = "11101"
+
+[[release.file]]             # a known image or file of that release, with its hashes
+name = "Tempest 3000 (USA, Europe).iso"
+size = 743440384
+crc32 = "d54d445a"
+md5 = "2edceb559f903ce8b65519cfc697b82a"
+sha1 = "6afe029177b3c4afeeea294324bc2aaf0f624e48"
+source = "Redump 59884"      # optional, and so is url
+url = "https://redump.info/disc/59884"
+
 [[report]]                   # anyone: send a pull request that adds one
 by = "your GitHub name"
 version = "0.6.8"            # the release or commit you played

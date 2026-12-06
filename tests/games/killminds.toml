@@ -17,3 +17,24 @@ milestone = "title"
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable."
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "KillMinds (Unknown) (Unl)"
+
+[[release.file]]
+name = "nuon.n16"
+size = 202752
+crc32 = "4e113fdc"
+md5 = "7b3c15c76dd6ed578054e32d7134bd1c"
+sha1 = "2aa8878398c7764bf7e2a80e9da58e85314cfe01"
+source = "No-Intro"
+
+[[release.file]]
+name = "nuon.run"
+size = 639934
+crc32 = "59390d59"
+md5 = "bd05a4857c0b2f4672b35d50c97b9f80"
+sha1 = "b07f0db04853d9ab1cda318bf8d3a2c0ef026091"
+source = "No-Intro"

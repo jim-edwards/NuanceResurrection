@@ -2,3 +2,19 @@ name = "Dr. Dolittle 2"
 kind = "movie"
 description = "20th Century Fox. Also sold in a two-pack with Dr. Dolittle."
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "NUON-Enhanced Special Edition, Widescreen and Widescreen 4-Pack"
+publisher = "20th Century Fox"
+barcode = "0 24543 02667 9, 0 24543 02668 6, 0 24543 50927 1"
+
+[[release.file]]
+name = "Dr. Dolittle 2 (USA) (En,Fr,Es) (Nuon).iso"
+size = 8119832576
+crc32 = "86f73861"
+md5 = "934c264a113bdb9ad7c983c38351565d"
+sha1 = "e0014403d25fee80ff7826c32bfcaa7cbcefd61e"
+source = "Redump 91145"
+url = "https://redump.info/disc/91145"

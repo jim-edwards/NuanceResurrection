@@ -12,3 +12,19 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Re-signed by EdgeConnector"
+year = 2023
+notes = "The Korean disc, signed again so that it runs on players other than the Samsung DVD-N591."
+
+[[release.file]]
+name = "Jjangguneun Monmallyeo 3 - Doraon Jjanggu (Korea) (Re-signed).iso"
+size = 981030912
+crc32 = "d7523954"
+md5 = "eb771d300ac6e1aff75c14231490679b"
+sha1 = "69b3727d94641d236d2300684e0c333e2efbb0aa"
+source = "archive.org"
+url = "https://archive.org/details/crayon-shin-chan_202310"

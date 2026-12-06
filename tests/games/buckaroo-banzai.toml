@@ -1,4 +1,20 @@
 name = "The Adventures of Buckaroo Banzai Across the 8th Dimension"
 kind = "movie"
-description = "20th Century Fox."
+description = "The NUON-enhanced DVD."
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "NUON-Enhanced"
+serial = "1002040"
+barcode = "0 27616 86278 5"
+
+[[release.file]]
+name = "Adventures of Buckaroo Banzai Across the 8th Dimension, The (USA) (Nuon).iso"
+size = 8490690560
+crc32 = "f7425048"
+md5 = "b35f61352017007ca116f11d3fcf6db2"
+sha1 = "205af07813c38de15cd576500db61348f1719f2e"
+source = "Redump 59881"
+url = "https://redump.info/disc/59881"

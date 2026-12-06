@@ -12,3 +12,16 @@ not_black = false
 name = "title"
 frame = 1800
 milestone = "title"
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Chomp (USA)"
+
+[[release.file]]
+name = "NUON.CD"
+size = 754828
+crc32 = "87ff6925"
+md5 = "4b6c42233d09c015bb27766c22c0fe65"
+sha1 = "69ba9a6ce185daf006e245f8003eb87f50b7c83d"
+source = "No-Intro"

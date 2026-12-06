@@ -12,3 +12,16 @@ not_black = false
 name = "title"
 frame = 1800
 milestone = "title"
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "Atari 2600 Pac-Man (Unknown) (Unl)"
+
+[[release.file]]
+name = "NUON.CD"
+size = 781440
+crc32 = "3410a714"
+md5 = "7e289ad09cf30227b6c66369210c3563"
+sha1 = "c4f2d01c1d3ee18072867dc471622b21f0230e02"
+source = "No-Intro"

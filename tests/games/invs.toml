@@ -2,3 +2,17 @@ name = "Invs"
 kind = "homebrew"
 description = "On the NUON Homebrew Disk (INVS.COF)."
 # No disc image to test yet: add file = "..." and shots when there is one
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "On the NUON Homebrew Disk"
+year = 2022
+
+[[release.file]]
+name = "NUON/invs.cof"
+size = 1733684
+crc32 = "e1913f9b"
+md5 = "166b9b2cb513f14a15a291c3d3d7eb91"
+sha1 = "42a85b3ec7f46ea547444c437d4b0b1c90b5775a"
+source = "NUON Homebrew Disk"
