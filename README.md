@@ -161,7 +161,7 @@ NUON controller's (`ANALOG_X`, `ANALOG_Y` in nuance.cfg); map its buttons in nua
 (`JOYBUT_<n>_0`, and `JOYAXIS_<n>_<0|1>` for a D-pad, which Linux reports as two axes).
 
 `./nuance --record script.txt /path/to/game` writes the controller input you play, buttons and
-analog stick, as a `nuance-cli` script (see "Headless runner"), and Print Screen adds a `shot` line
+analog stick (and the DVD player remote's keys from the keyboard), as a `nuance-cli` script (see "Headless runner"), and Print Screen adds a `shot` line
 at that point. `./nuance --play script.txt /path/to/game` plays one, then hands the controller back
 to you. Both run the game the way `nuance-cli` does: on emulated time (`--cycles-per-us`, default 20),
 paced to real time, with the input changing only between frames, so a recording plays back the same
@@ -442,11 +442,14 @@ Exit codes: 0 ran all frames, 2 load failed, 3 all MPEs halted, 4 breakpoint (`-
 980  stick 127 0             # analog stick fully right (x y, -128..127, right and up positive)
 990  stick 0 0               # and back to the centre
 1000 shot  title
+1200 remote ENTER            # a key of the DVD player's remote, once (DVD player mode)
 1500 end                     # stop here
 ```
 
 Buttons: `UP DOWN LEFT RIGHT A B START NUON L R C_UP C_DOWN C_LEFT C_RIGHT`. The script drives
-controller 1.
+controller 1. Remote keys (`docs/dvd-player.md`): `0`-`9 POWER OPEN STOP PLAY PREV NEXT FF FR SLOW_FWD
+SLOW_REV RESUME DISPLAY UP DOWN LEFT RIGHT ENTER CLEAR RETURN SETUP TITLE MENU ANGLE SUBTITLE AUDIO
+ZOOM NUON VOLUME`.
 
 ## printf Debugging (kprintf) Support
 
