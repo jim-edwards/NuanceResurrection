@@ -12,6 +12,7 @@ void FrameLoop::Start()
   now = useconds_since_start();
   nextFrameUs = now + FRAME_US;
   lastTime0 = lastTime1 = lastTime2 = lastTime3 = lastTime4 = now;
+  peAudioUs = 0;
   pending = FRAME;
 }
 
@@ -108,6 +109,22 @@ FrameLoop::Result FrameLoop::RunFrame()
       {
         const uint32 drained = nuonEnv.DrainAudioRing(audioScratch, (uint32)(sizeof(audioScratch) / sizeof(audioScratch[0]) / 2));
         audioOut(audioCtx, audioScratch, drained, now, nuonEnv.nuonAudioPlaybackRate);
+      }
+
+      // A DVD player's presentation engine puts its audio into the host ring itself, as it plays it
+      // (pe_loader.cpp): with audioOut, take it from there. Its samples follow on from the last ones,
+      // unless they come more than PE_AUDIO_RESYNC_US after them (the PE stopped playing)
+      if (audioOut && nuonEnv.bPEPump)
+      {
+        const uint32 drained = nuonEnv.DrainAudioRing(audioScratch, (uint32)(sizeof(audioScratch) / sizeof(audioScratch[0]) / 2));
+        const uint32 rate = nuonEnv.nuonAudioPlaybackRate;
+        if (drained && rate)
+        {
+          if (peAudioUs + PE_AUDIO_RESYNC_US < now || peAudioUs > now + PE_AUDIO_RESYNC_US)
+            peAudioUs = now;
+          audioOut(audioCtx, audioScratch, drained, peAudioUs, rate);
+          peAudioUs += (uint64)drained * 1000000 / rate;
+        }
       }
 
       if (now >= nextFrameUs)
