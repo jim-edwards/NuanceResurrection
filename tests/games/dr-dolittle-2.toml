@@ -1,17 +1,49 @@
 name = "Dr. Dolittle 2"
 kind = "movie"
 description = "20th Century Fox. Also sold in a two-pack with Dr. Dolittle."
-# This image is a copy of VIDEO_TS alone: without the disc's NUON directory it plays as a plain DVD,
-# so there are no NUON features to record yet
-file = "movies/Drdo.iso"
+file = "movies/DRDO.iso"
 options = ["--cycles-per-us", "54"]
 timeout = 3600
 bench = false
-# MENU skips the trailers; YES to "Do you want to go see the beaver?", then PLAY MOVIE
+# MENU skips the trailers; YES to "Do you want to go see the beaver?"; SPECIAL FEATURES, NUON Enhanced
+# Features; Scene Selection, a Viddie, a Gamma Zoom set and Hyper Slides; then the film from MENU,
+# with DISPLAY and the NUON menu
 script = """
 2400 remote MENU
 3100 remote ENTER
-4400 remote ENTER
+4400 remote DOWN
+4460 remote DOWN
+4600 remote ENTER
+4800 remote DOWN
+4860 remote DOWN
+4920 remote DOWN
+4980 remote DOWN
+5100 remote ENTER
+5700 remote ENTER
+6200 remote DOWN
+6500 remote DOWN
+6900 remote RETURN
+7200 remote DOWN
+7300 remote ENTER
+7600 remote ENTER
+8600 remote RETURN
+8900 remote DOWN
+9000 remote ENTER
+9300 remote ENTER
+9800 remote RIGHT
+10300 remote RETURN
+10600 remote RETURN
+10900 remote DOWN
+11000 remote ENTER
+11400 remote RIGHT
+11800 remote RIGHT
+12200 remote RETURN
+12500 remote MENU
+12900 remote ENTER
+13800 remote DISPLAY
+14100 remote DISPLAY
+14300 remote NUON
+14700 remote RETURN
 """
 
 [[shot]]
@@ -24,9 +56,43 @@ frame = 4200
 milestone = "title"
 
 [[shot]]
+name = "features"
+frame = 5400
+
+[[shot]]
 name = "film"
-frame = 6000
+frame = 14940
 milestone = "in-game"
+
+[[feature]]
+name = "Scene Selection"
+description = "the chapters, previewed in the window"
+start = 5760
+end = 6840
+
+[[feature]]
+name = "Viddie: Celebrity Voices"
+description = "a short programme cut from the film, with captions"
+start = 7560
+end = 8460
+
+[[feature]]
+name = "Gamma Zoom"
+description = "a set of stills from the film, with their captions"
+start = 9180
+end = 10440
+
+[[feature]]
+name = "Hyper Slides"
+description = "captioned stills, stepped through with RIGHT"
+start = 11100
+end = 12100
+
+[[feature]]
+name = "Film: DISPLAY and NUON menu"
+description = "the information panel and the NUON menu over the film"
+start = 13800
+end = 14700
 
 # Releases, with the known images or files of each and their hashes
 
