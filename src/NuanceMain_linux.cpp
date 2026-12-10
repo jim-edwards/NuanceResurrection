@@ -129,6 +129,7 @@ static ScriptRecorder recorder;
 static ScriptPlayer player;
 static bool playing = false;
 static uint16 liveButtons = 0; // controller 1 as the player holds it, for the next frame
+static std::vector<uint8> liveRemoteKeys; // keys of the DVD player's remote pressed, for the next frame
 static uint32 recordShots = 0;
 
 void RecordShotMarker()
@@ -175,6 +176,12 @@ static void FrameInput()
   }
   const int8 x = g_joyAnalogX, y = g_joyAnalogY;
   recorder.Frame(frameLoop.frame, liveButtons, x, y);
+  for (const uint8 key : liveRemoteKeys)
+  {
+    recorder.Remote(frameLoop.frame, key);
+    RemotePress(key);
+  }
+  liveRemoteKeys.clear();
   if (controller)
   {
     controller[1].buttons = SwapBytes(liveButtons);
@@ -340,6 +347,8 @@ int main(int argc, char* argv[])
   frameMode = (recordPath || playPath) && game;
   if (frameMode)
   {
+    // the remote's keys, like the controller, change between frames
+    remoteKeyHook = [](const uint8 key) { liveRemoteKeys.push_back(key); };
     SetDeterministicTiming(cyclesPerUs);
     frameLoop.stopWhenHalted = false;
     frameLoop.run = &bRun;

@@ -99,6 +99,14 @@ bool LoadInputScript(const std::string &file, std::vector<ScriptEvent> &events)
       else
         events.push_back({ScriptEvent::STICK, frame, 0, x, y, ""});
     }
+    else if (cmd == "remote")
+    {
+      const int key = (tok.size() == 3) ? RemoteKeyNumber(tok[2].c_str()) : -1;
+      if (key < 0)
+        fail("expected remote <key>, a key of the DVD player's remote");
+      else
+        events.push_back({ScriptEvent::REMOTE, frame, (uint16)key, 0, 0, ""});
+    }
     else if (cmd == "shot" && tok.size() == 3)
       events.push_back({ScriptEvent::SHOT, frame, 0, 0, 0, tok[2]});
     else if (cmd == "end")
@@ -166,6 +174,15 @@ void ScriptRecorder::Shot(const uint64 frame, const std::string &name)
   if (!f)
     return;
   fprintf(f, "%llu shot %s\n", (unsigned long long)frame, name.c_str());
+  fflush(f);
+}
+
+void ScriptRecorder::Remote(const uint64 frame, const uint8 key)
+{
+  const char *name = RemoteKeyName(key);
+  if (!f || !name)
+    return;
+  fprintf(f, "%llu remote %s\n", (unsigned long long)frame, name);
   fflush(f);
 }
 

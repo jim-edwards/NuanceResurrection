@@ -3,6 +3,7 @@
 
 #include "basetypes.h"
 #include <cstdio>
+#include "hal_n501.h"
 #include <string>
 #include <vector>
 
@@ -15,13 +16,14 @@ struct ControllerData;
 //   <frame> release <button>...   let go (release all = every button)
 //   <frame> press <button> [n]    hold for n frames (default 2), then release
 //   <frame> stick <x> <y>         move the analog stick to x, y (-128..127, right and up positive; 0 0 = centre)
+//   <frame> remote <key>          press a key of the DVD player's IR remote once (hal_n501.h: ENTER, MENU, ZOOM...)
 //   <frame> shot <name>           a screenshot named <name> (nuance-cli: <out>/<name>.png)
 //   <frame> end                   stop here
 // Buttons: UP DOWN LEFT RIGHT A B START NUON L R C_UP C_DOWN C_LEFT C_RIGHT (DPAD_UP etc. also work)
 
 struct ScriptEvent
 {
-  enum Type { HOLD, RELEASE, STICK, SHOT, END } type;
+  enum Type { HOLD, RELEASE, STICK, REMOTE, SHOT, END } type;
   uint64 frame;
   uint16 buttons;
   int8 x, y;
@@ -48,6 +50,7 @@ public:
       case ScriptEvent::HOLD: held |= e.buttons; break;
       case ScriptEvent::RELEASE: held &= ~e.buttons; break;
       case ScriptEvent::STICK: x = e.x; y = e.y; break;
+      case ScriptEvent::REMOTE: RemotePress((uint8)e.buttons); break;
       case ScriptEvent::SHOT: shot(e.name); break;
       case ScriptEvent::END: return false;
       }
@@ -79,6 +82,7 @@ public:
   bool IsOpen() const { return f != nullptr; }
   void Frame(const uint64 frame, const uint16 buttons, const int8 x, const int8 y);
   void Shot(const uint64 frame, const std::string &name);
+  void Remote(const uint64 frame, const uint8 key);
   void Comment(const std::string &text);
 
 private:
