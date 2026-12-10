@@ -60,6 +60,8 @@ public:
 private:
   uint64 nextFrameUs = 0, now = 0;
   uint64 lastTime0 = 0, lastTime1 = 0, lastTime2 = 0, lastTime3 = 0, lastTime4 = 0;
+  static constexpr uint64 PE_AUDIO_RESYNC_US = 100000;
+  uint64 peAudioUs = 0; // emulated time the presentation engine's next sample plays at
   Result pending = FRAME; // HALTED or BREAKPOINT for the next call
   int16_t audioScratch[65536];
 };
