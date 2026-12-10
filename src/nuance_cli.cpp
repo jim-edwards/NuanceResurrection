@@ -108,6 +108,7 @@ struct Options
   std::string script;
   std::string outDir = ".";
   std::string biosDir;
+  std::string playerRom;
   std::string kprintfFile;
   std::string reportFile;
   std::string wavFile;
@@ -170,6 +171,7 @@ static void Usage()
     "  --save-state F:FILE save the state at frame F (repeatable)\n"
     "  --bios-dir DIR      where bios.cof, minibios.cof, minibiosX.cof and nuance.cfg are,\n"
     "                      default: next to this executable\n"
+    "  --player-rom FILE   a DVD player's firmware ROM, as [PlayerROM] in nuance.cfg (DVD-Video discs)\n"
     "exit codes: 0 ran all frames, 2 load failed, 3 all MPEs halted, 4 breakpoint, 5 timeout, 6 bad script\n");
 }
 
@@ -213,6 +215,7 @@ static bool ParseArgs(int argc, char *argv[], Options &opt)
     else if (a == "--video") { if (!(v = next("a file"))) return false; opt.videoFile = v; }
     else if (a == "--video-from") { if (!(v = next("a frame"))) return false; opt.videoFrom = strtoull(v, nullptr, 0); }
     else if (a == "--video-to") { if (!(v = next("a frame"))) return false; opt.videoTo = strtoull(v, nullptr, 0); }
+    else if (a == "--player-rom") { if (!(v = next("a file"))) return false; opt.playerRom = v; }
     else if (a == "-h" || a == "--help") return false;
     else if (!a.empty() && a[0] == '-') { fprintf(stderr, "unknown option %s\n", a.c_str()); return false; }
     else if (opt.game.empty()) opt.game = a;
@@ -483,6 +486,7 @@ int main(int argc, char *argv[])
   opt.kprintfFile = Absolute(opt.kprintfFile);
   opt.wavFile = Absolute(opt.wavFile);
   opt.videoFile = Absolute(opt.videoFile);
+  opt.playerRom = Absolute(opt.playerRom);
   for (auto &d : opt.dumpMem)
   {
     const size_t c = d.rfind(':');
@@ -510,6 +514,8 @@ int main(int argc, char *argv[])
     fprintf(stderr, "no offscreen GL: running without screenshots\n");
 
   nuonEnv.Init();
+  if (!opt.playerRom.empty())
+    nuonEnv.playerROMFile = opt.playerRom;
   nuonEnv.compilerOptions.bAllowCompile = opt.jit && nuonEnv.compilerOptions.bAllowCompile;
   nuonEnv.bUseCRTshader = opt.crt;
   FILE *kprintfOut = nullptr;
