@@ -125,6 +125,35 @@ than the reference's. Each demo is also cut out as `<run>/<game>/<name>.mp4`, ha
 To find where the demos are, run the game for some minutes with `--shot-every 60` and look at the
 pictures, then narrow the frames down: see `--video` and `--wav` in `nuance-cli --help`.
 
+### Movies and their NUON features
+
+The NUON-enhanced DVD movies (`kind = "movie"`) play with a DVD player's firmware ROM, as in
+`docs/dvd-player.md`: `--player-rom` (or `NUANCE_PLAYER_ROM`) names it, and without one the movies
+are listed as missing. Their scripts work the disc with the player's remote, `<frame> remote <key>`
+(ENTER, RETURN, UP, DOWN, MENU, ZOOM...), and each `[[feature]]` is a stretch of what the script
+brings up, recorded and compared like a demo loop:
+
+```toml
+kind = "movie"
+options = ["--cycles-per-us", "54"]  # the presentation engine needs the NUON's clock to keep up
+timeout = 3600                       # host seconds: movies run at about a quarter of real time
+bench = false
+script = """
+1700 remote DOWN
+1820 remote ENTER
+"""
+
+[[feature]]
+name = "Gamma Zoom"
+description = "zooms into the Jet Car's design drawings"   # optional, shown in the table
+start = 4700
+end = 5300
+window = 120                 # default 120: a script brings the feature up, so it moves little
+```
+
+A movie's milestones read as its DVD **Menu** (`title`) and **Plays the film** (`in-game`); its
+features don't count for a game loop.
+
 ## Compatibility pages
 
 Specs also say what the game is, its official status and what people report about it:

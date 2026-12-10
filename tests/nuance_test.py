@@ -49,6 +49,9 @@ KINDS = {"commercial": "Commercial games", "homebrew": "Homebrew, demos and tool
          "sampler": "Demo and sampler discs", "movie": "NUON-enhanced DVD movies"}
 BOOT_LIT = 0.002  # a game boots once it draws something: "loading..." on black is about 0.5% lit
 MATCH = 0.5  # default similarity() at which a milestone screenshot counts as showing its reference's screen
+FEATURE_WINDOW = 120  # default window of a [[feature]]: a script brings it up, so it moves little
+# A movie's milestones, as the tables name them: its DVD menu, and the film playing
+MOVIE_STATUS_TEXT = {"title": "Menu", "in-game": "Plays the film"}
 
 
 # --- PNG, enough for what nuance-cli writes (8-bit RGB/RGBA, not interlaced) -----------------------
@@ -279,7 +282,8 @@ def locate_game(games_dir, rel):
     return hits[0] if hits else None
 
 
-def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout, with_demo=True, cli_args=()):
+def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout, with_demo=True, cli_args=(),
+             player_rom=None):
     out = out_root / spec["id"]
     res = {"id": spec["id"], "name": spec.get("name", spec["id"]), "known_issue": spec.get("known_issue"),
            "checks": [], "status": "pass"}
@@ -289,6 +293,9 @@ def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout,
     game = locate_game(games_dir, spec["file"])
     if not game:
         res["status"], res["error"] = "missing", f"{spec['file']} not found under {games_dir}"
+        return res
+    if spec.get("kind") == "movie" and not player_rom:
+        res["status"], res["error"] = "missing", "no DVD player firmware ROM (--player-rom or $NUANCE_PLAYER_ROM)"
         return res
     out.mkdir(parents=True, exist_ok=True)
     if game.suffix.lower() == ".bin":  # disc images named .bin: the loader only recognises .iso by name
@@ -304,6 +311,8 @@ def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout,
         f"{f} shot {shot_file(out, s, f).stem}\n" for s in shots for f in sorted(window_frames(s))))
     extra = ["--shot-every", str(every)] if every else []
     extra += spec.get("options", []) + list(cli_args)
+    if spec.get("kind") == "movie":
+        extra += ["--player-rom", str(player_rom)]
     ff = None
     demos = spec_demos(spec) if with_demo else []
     if demos:
@@ -313,7 +322,8 @@ def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout,
             res["demo_error"], ff = ff, None
         else:
             extra += demo_extra
-    report = run_cli(cli, game, out, frames, script, extra, timeout and max(timeout, frames / 15))  # long demo runs
+    # long demo runs; a spec's timeout for those that run much slower than real time (movies)
+    report = run_cli(cli, game, out, frames, script, extra, timeout and max(timeout, frames / 15, spec.get("timeout", 0)))
     if ff:
         finish_demo_capture(out, ff)
     res["report"] = {k: report.get(k) for k in ("result", "frames", "video_fields", "audio_frames", "exit_code", "wall",
@@ -405,9 +415,19 @@ SIG = SIG_W * SIG_H
 
 
 def spec_demos(spec):
-    demos = spec.get("demo", [])
-    demos = [demos] if isinstance(demos, dict) else demos
-    return [dict(d, name=d.get("name", f"demo {n + 1}")) for n, d in enumerate(demos)]
+    """What a run records and compares with the reference recording: the [[demo]] loops a game plays
+    by itself, then the [[feature]]s the spec's script brings up (a movie's NUON features)."""
+    def entries(key):
+        e = spec.get(key, [])
+        return [e] if isinstance(e, dict) else e
+    return [dict(d, name=d.get("name", f"demo {n + 1}")) for n, d in enumerate(entries("demo"))] + \
+        [dict(f, name=f.get("name", f"feature {n + 1}"), feature=True, window=f.get("window", FEATURE_WINDOW))
+         for n, f in enumerate(entries("feature"))]
+
+
+def game_loops(demos):
+    """The demos that make a game's game-loop status: not an intro, not a scripted feature."""
+    return [d for d in demos if not d.get("intro") and not d.get("feature")]
 
 
 def demo_file(demo):
@@ -548,6 +568,8 @@ def check_demo(spec, demo, sigs, capture_first, out, refs_dir, generate, shift=0
     cand = sigs[base:base + win_last - win_first + 1]
     length = demo["end"] - demo["start"] + 1
     res = {"name": demo["name"], "start": demo["start"], "end": demo["end"], "problems": []}
+    if demo.get("feature"):
+        res["feature"] = True
     ref_sig = refs_dir / spec["id"] / f"{demo_file(demo)}.sig"
     ref_json = ref_sig.with_suffix(".json")
     if generate:
@@ -602,7 +624,7 @@ def with_demos(reached, demos, spec):
     """How far a game got, counting its demo loops: game-loop when every one played as it should,
     demo-buggy when one of them has a problem or a known issue. Only for a game that reached its title;
     an intro doesn't count."""
-    loops = [d for d, sd in zip(demos or [], spec_demos(spec)) if not sd.get("intro")]
+    loops = [d for d, sd in zip(demos or [], spec_demos(spec)) if not sd.get("intro") and not sd.get("feature")]
     if not loops or STATUSES.index(reached) < STATUSES.index("title"):
         return reached
     return "game-loop" if all(d.get("reached") for d in loops) else "demo-buggy"
@@ -651,10 +673,12 @@ def cmd_run(args):
     out_root = Path(args.out or REPO / "test-results" / time.strftime("%Y%m%d-%H%M%S")).resolve()
     out_root.mkdir(parents=True, exist_ok=True)
     specs = load_specs(args.filter)
+    player_rom = args.player_rom or os.environ.get("NUANCE_PLAYER_ROM")
+    player_rom = Path(player_rom).expanduser().resolve() if player_rom else None
     print(f"{len(specs)} specs, {cli}, results in {out_root}", flush=True)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
         futures = [ex.submit(run_spec, s, cli, games_dir, refs_dir, out_root, args.generate, args.every, args.timeout,
-                             not args.no_demo, args.cli_args.split()) for s in specs]
+                             not args.no_demo, args.cli_args.split(), player_rom) for s in specs]
         results = []
         for f in futures:
             r = f.result()
@@ -842,13 +866,15 @@ def release_slug(release):
     return re.sub(r"[^A-Za-z0-9.]+", "-", release).strip("-")
 
 
-def status_text(status):
-    return f"{STATUS_ICON[status]} {STATUS_TEXT[status]}" if status in STATUS_TEXT else "⚪ Not tested"
+def status_text(status, spec=None):
+    text = MOVIE_STATUS_TEXT if spec and spec.get("kind") == "movie" else {}
+    return f"{STATUS_ICON[status]} {text.get(status, STATUS_TEXT[status])}" if status in STATUS_TEXT \
+        else "⚪ Not tested"
 
 
 def official_text(spec):
     o = spec.get("official")
-    return status_text(o["status"]) if o else "⚪ Not rated"
+    return status_text(o["status"], spec) if o else "⚪ Not rated"
 
 
 def expected_reach(spec):
@@ -859,7 +885,7 @@ def expected_reach(spec):
         return None
     checks = [STATUSES.index("boots")] + [STATUSES.index(s["milestone"]) for s in spec.get("shot", [])
                                           if s.get("milestone")]
-    if spec_demos(spec):
+    if game_loops(spec_demos(spec)):
         checks.append(STATUSES.index("game-loop"))
     return STATUSES[min(STATUSES.index(o["status"]), max(checks))]
 
@@ -931,7 +957,7 @@ def publish_media(result, run_root, wiki, slug, media_dir=None, media_url=None):
             shutil.copyfile(clip, dest / f"{name}.mp4")
             link = (dest / f"{name}.mp4").relative_to(wiki)
         poster = dest / f"{name}.png"
-        media["demos"].append({"name": d["name"], "clip": link,
+        media["demos"].append({"name": d["name"], "clip": link, "feature": d.get("feature"),
                                "poster": poster.relative_to(wiki) if poster.exists() else None,
                                "caption": f"{d['name']}, {clock(length)} ▶"})
     if not any(dest.iterdir()):  # not tested: nothing to show
@@ -1067,7 +1093,7 @@ def cmd_report(args):
         before = previous["games"].get(i, {}).get("reached") if previous else None
         img = f'<img src="{thumb}" width="240">' if thumb else ""
         cells = [img, f"[{md(results[i]['name'])}]({page_link(results[i]['name'])})", official_text(specs.get(i, {})),
-                 status_text(reached(i)) + (" ⚠️" if warn(i) else "")]
+                 status_text(reached(i), specs.get(i)) + (" ⚠️" if warn(i) else "")]
         if previous:
             cells.append(change_text(reached(i), before))
         return "| " + " | ".join(cells) + " |"
@@ -1089,6 +1115,9 @@ def cmd_report(args):
              "them goes wrong). ⚠️ marks a game that got less "
              "far than its status says it should.",
              "- A game's page has its screenshots, its demo loops as videos with sound, its history and reports.",
+             "- A NUON-enhanced movie plays with a DVD player's firmware (Samsung DVD-N501). **Tested** says "
+             "whether it got to its DVD **Menu** or **Plays the film**; its page has its NUON features, worked "
+             "by a script of remote control presses and recorded like demo loops.",
              "", "Tested: " + ", ".join(f"{STATUS_TEXT.get(k, 'Not tested')} {v}" for k, v in
                                        sorted(counts.items(), key=lambda kv: -STATUSES.index(kv[0])
                                               if kv[0] in STATUSES else 1)), ""]
@@ -1121,8 +1150,10 @@ def cmd_report(args):
             rel.append("")
     demo_games = [i for i in sorted(results, key=lambda i: results[i]["name"].lower()) if results[i].get("demos")]
     if demo_games:
-        rel += ["## Demo loops", "",
-                "Each demo loop is recorded and compared with the reference recording: how many of its frames "
+        features = any(d.get("feature") for i in demo_games for d in results[i]["demos"])
+        rel += ["## Demo loops" + (" and NUON features" if features else ""), "",
+                "Each demo loop" + (" and each NUON feature of a movie" if features else "") +
+                " is recorded and compared with the reference recording: how many of its frames "
                 "look alike, and how closely the loudness of its sound follows the reference's (1 = the same).", "",
                 "| Game | Demo | Picture alike | Sound | Timing |", "|---|---|---|---|---|"]
         for i in demo_games:
@@ -1173,7 +1204,7 @@ def cmd_report(args):
             lines += [spec["description"] + (f" ({about})" if about else ""), ""]
         lines += ["| Status | Tested in " + md(args.release) + " |", "|---|---|",
                   f"| {official_text(spec)}" + (f" (as of {md(o.get('version', '?'))})" if o else "") +
-                  f" | {status_text(reached(i))}" + (" ⚠️" if warn(i) else "") + " |", ""]
+                  f" | {status_text(reached(i), spec)}" + (" ⚠️" if warn(i) else "") + " |", ""]
         if o and o.get("notes"):
             lines += [o["notes"], ""]
         if r.get("error") and r["status"] != "missing":
@@ -1183,28 +1214,39 @@ def cmd_report(args):
             d = m["demos"][0]
             still = f'<img src="{d["poster"]}" width="360">' if d["poster"] else "▶"
             more = f" (1 of {len(m['demos'])})" if len(m["demos"]) > 1 else ""
-            cols.append((f"demo loop{more} ▶", f'<a href="{d["clip"]}">{still}</a>'))
+            what = "NUON feature" if d.get("feature") else "demo loop"
+            cols.append((f"{what}{more} ▶", f'<a href="{d["clip"]}">{still}</a>'))
         if cols:
             lines += [f"## Screenshots ({md(args.release)})", "",
                       "| " + " | ".join(c for c, _ in cols) + " |", "|" + "---|" * len(cols),
                       "| " + " | ".join(x for _, x in cols) + " |", ""]
-        if spec_demos(spec):
-            lines += ["## Demo loops", "",
-                      "What the game plays by itself between showings of its title screen, recorded with sound "
+        got = {d["name"]: d for d in r.get("demos", [])}
+        stills = {d["name"]: d for d in m["demos"]}
+        sections = [("Demo loops", "Demo", "What the game plays by itself between showings of its title screen",
+                     [sd for sd in spec_demos(spec) if not sd.get("feature")]),
+                    ("NUON features", "Feature", "What the disc's NUON program shows when the test's script works "
+                     "it with the remote", [sd for sd in spec_demos(spec) if sd.get("feature")])]
+        for title, what, about, entries in sections:
+            if not entries:
+                continue
+            described = any(sd.get("description") for sd in entries)
+            lines += [f"## {title}", "",
+                      f"{about}, recorded with sound "
                       "(click a still for the video) and compared with the reference recording: how many frames "
                       "look alike, and how closely the loudness of the sound follows the reference's (1 = the same).", "",
-                      "| Video | Demo | Frames (reference) | Length | Picture alike | Sound | Timing |",
-                      "|---|---|---|---|---|---|---|"]
-            got = {d["name"]: d for d in r.get("demos", [])}
-            stills = {d["name"]: d for d in m["demos"]}
-            for sd in spec_demos(spec):
+                      f"| Video | {what} |" + (" What it shows |" if described else "") +
+                      " Frames (reference) | Length | Picture alike | Sound | Timing |",
+                      "|---|---|" + ("---|" if described else "") + "---|---|---|---|---|"]
+            for sd in entries:
                 pic, sound, timing = demo_line(got.get(sd["name"], {}))
                 v = stills.get(sd["name"])
                 video = (f'<a href="{v["clip"]}"><img src="{v["poster"]}" width="240"></a>' if v and v["poster"]
                          else f'[▶]({v["clip"]})' if v else "")
-                lines.append(f"| {video} | {demo_name(sd['name'], got.get(sd['name'], {}))} | {sd['start']}–{sd['end']} | "
-                             f"{clock(sd['end'] - sd['start'] + 1)} | {pic} | {sound} | {timing} |")
+                lines.append(f"| {video} | {demo_name(sd['name'], got.get(sd['name'], {}))} |" +
+                             (f" {md(sd.get('description', ''))} |" if described else "") +
+                             f" {sd['start']}–{sd['end']} | {clock(sd['end'] - sd['start'] + 1)} | {pic} | {sound} | {timing} |")
             lines.append("")
+        if spec_demos(spec):
             problems = [f"{d['name']}: known issue: {d['known_issue']}" for d in r.get("demos", [])
                         if d.get("known_issue")] + \
                        [p for d in r.get("demos", []) for p in d["problems"]] + \
@@ -1276,6 +1318,7 @@ def main():
     run.add_argument("--timeout", type=float, default=900, help="host seconds per game, at least 1 per 15 frames")
     run.add_argument("--no-demo", action="store_true", help="don't record and compare the demo loops")
     run.add_argument("--cli-args", default="", help="more nuance-cli options for every game, e.g. \"--no-jit\"")
+    run.add_argument("--player-rom", help="a DVD player's firmware ROM for the movies, default: $NUANCE_PLAYER_ROM")
     run.set_defaults(func=cmd_run)
 
     cmp = sub.add_parser("compare", help="compare two runs' screenshots")
