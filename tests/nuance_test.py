@@ -1146,7 +1146,7 @@ def cmd_report(args):
             for i in sorted(changed, key=lambda i: results[i]["name"].lower()):
                 before = previous["games"].get(i, {}).get("reached")
                 rel.append(f"| [{md(results[i]['name'])}]({page_link(results[i]['name'])}) | "
-                           f"{status_text(before) if before else 'not tested'} | {status_text(reached(i))} |")
+                           f"{status_text(before, specs.get(i)) if before else 'not tested'} | {status_text(reached(i), specs.get(i))} |")
             rel.append("")
     demo_games = [i for i in sorted(results, key=lambda i: results[i]["name"].lower()) if results[i].get("demos")]
     if demo_games:
@@ -1253,7 +1253,8 @@ def cmd_report(args):
                        ([r["demo_error"]] if r.get("demo_error") else [])
             lines += [f"- {md(p)}" for p in problems] + ([""] if problems else [])
         lines += release_lines(spec)
-        lines += ["## History", "", "| Release | Tested on | Tested | Demo loops alike | Speed |", "|---|---|---|---|---|"]
+        alike_head = "Features alike" if spec.get("kind") == "movie" else "Demo loops alike"
+        lines += ["## History", "", f"| Release | Tested on | Tested | {alike_head} | Speed |", "|---|---|---|---|---|"]
         for h in reversed(history):
             g = h["games"].get(i)
             if g:
@@ -1261,7 +1262,7 @@ def cmd_report(args):
                 alike = f"{sum(1 for d in ds if d.get('reached'))} of {len(ds)}" if ds else "–"
                 p = h.get("perf", {}).get("games", {}).get(i)
                 speed = f"{p['speed']:.2f}×" if p else "–"
-                lines.append(f"| [{md(h['release'])}](Release-{h['slug']}) | {h['date']} | {status_text(g['reached'])} | "
+                lines.append(f"| [{md(h['release'])}](Release-{h['slug']}) | {h['date']} | {status_text(g['reached'], spec)} | "
                              f"{alike} | {speed} |")
         lines.append("")
         if spec.get("report"):
