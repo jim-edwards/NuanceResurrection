@@ -1,7 +1,32 @@
 name = "Dr. Dolittle 2"
 kind = "movie"
 description = "20th Century Fox. Also sold in a two-pack with Dr. Dolittle."
-# No disc image to test yet: add file = "..." and shots when there is one
+# This image is a copy of VIDEO_TS alone: without the disc's NUON directory it plays as a plain DVD,
+# so there are no NUON features to record yet
+file = "movies/Drdo.iso"
+options = ["--cycles-per-us", "54"]
+timeout = 3600
+bench = false
+# MENU skips the trailers; YES to "Do you want to go see the beaver?", then PLAY MOVIE
+script = """
+2400 remote MENU
+3100 remote ENTER
+4400 remote ENTER
+"""
+
+[[shot]]
+name = "warning"
+frame = 300
+
+[[shot]]
+name = "menu"
+frame = 4200
+milestone = "title"
+
+[[shot]]
+name = "film"
+frame = 6000
+milestone = "in-game"
 
 # Releases, with the known images or files of each and their hashes
 
