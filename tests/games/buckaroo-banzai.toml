@@ -1,7 +1,97 @@
 name = "The Adventures of Buckaroo Banzai Across the 8th Dimension"
 kind = "movie"
 description = "The NUON-enhanced DVD."
-# No disc image to test yet: add file = "..." and shots when there is one
+file = "movies/Buckaroo.iso"
+options = ["--cycles-per-us", "54"]
+timeout = 3600
+bench = false
+# From the main menu: SPECIAL FEATURES, Enhanced NUON Features; a Viddie, a Gamma Zoom set and Scene
+# Selection; then the film from MENU, with ZOOM, DISPLAY and the NUON menu
+script = """
+1700 remote DOWN
+1760 remote DOWN
+1820 remote ENTER
+2110 remote DOWN
+2150 remote DOWN
+2190 remote DOWN
+2230 remote DOWN
+2270 remote DOWN
+2310 remote DOWN
+2410 remote ENTER
+2900 remote ENTER
+3150 remote ENTER
+4000 remote RETURN
+4300 remote DOWN
+4360 remote ENTER
+4600 remote ENTER
+5100 remote RIGHT
+5400 remote RIGHT
+5700 remote RETURN
+6000 remote RETURN
+6300 remote DOWN
+6420 remote ENTER
+6800 remote DOWN
+7100 remote DOWN
+7500 remote MENU
+7900 remote ENTER
+8300 remote ENTER
+9300 remote ZOOM
+10000 remote ZOOM
+10300 remote DISPLAY
+10600 remote DISPLAY
+10800 remote NUON
+11200 remote RETURN
+"""
+
+[[shot]]
+name = "menu"
+frame = 1680
+milestone = "title"
+
+[[shot]]
+name = "features"
+frame = 2760
+
+[[shot]]
+name = "film"
+frame = 10140
+milestone = "in-game"
+
+[[feature]]
+name = "Enhanced NUON Features"
+description = "the program's own menu, a Viddie playing in its window"
+start = 2520
+end = 2900
+
+[[feature]]
+name = "Viddie: Jet Car"
+description = "a short programme cut from the film, with captions"
+start = 3180
+end = 3990
+
+[[feature]]
+name = "Gamma Zoom: Jet Car Designs"
+description = "production drawings, each zoomed into"
+start = 4620
+end = 5690
+
+[[feature]]
+name = "Scene Selection"
+description = "each chapter previewed as it is selected"
+start = 6480
+end = 7490
+
+[[feature]]
+name = "Film: ZOOM and DISPLAY"
+description = "the zoom control and the information panel over the film"
+start = 9300
+end = 10700
+
+[[feature]]
+name = "Film: NUON menu"
+description = "Exit Enhanced Mode and Available Applications"
+start = 10790
+end = 11330
 
 # Releases, with the known images or files of each and their hashes
 
