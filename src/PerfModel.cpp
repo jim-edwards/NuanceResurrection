@@ -158,6 +158,7 @@ void PerfModel::BeforePacket(const MPE &mpe, const InstructionCacheEntry &entry)
   packetSkipping = mpe.ecuSkipCounter != 0;
   packetHasNopBranch = false;
   packetCycles = 1;
+  packetIStall = packetDStall = 0;
 
   if (!packetInIsr)
     for (const uint32 a : markAddresses)
@@ -183,6 +184,7 @@ void PerfModel::BeforePacket(const MPE &mpe, const InstructionCacheEntry &entry)
         break;
     }
     icacheStall += stall;
+    packetIStall += stall;
     packetCycles += stall;
   }
 
@@ -236,6 +238,7 @@ void PerfModel::BeforePacket(const MPE &mpe, const InstructionCacheEntry &entry)
     {
       const uint32 stall = DataAccess(addr, write);
       dcacheStall += stall;
+      packetDStall += stall;
       packetCycles += stall;
     }
   }
@@ -261,6 +264,8 @@ void PerfModel::AfterPacket(const MPE &mpe)
     ProfileEntry &e = pcProfile[packetPc];
     e.cycles += packetCycles;
     e.count++;
+    e.icacheStall += packetIStall;
+    e.dcacheStall += packetDStall;
   }
 }
 
@@ -321,8 +326,9 @@ std::string PerfModel::ReportJson() const
     s += ",\n    \"profile\": [";
     for (size_t i = 0; i < sorted.size(); i++)
     {
-      snprintf(buf, sizeof(buf), "%s[\"%08X\", %llu, %llu]", i ? ", " : "", sorted[i].first,
-        (unsigned long long)sorted[i].second.cycles, (unsigned long long)sorted[i].second.count);
+      snprintf(buf, sizeof(buf), "%s[\"%08X\", %llu, %llu, %llu, %llu]", i ? ", " : "", sorted[i].first,
+        (unsigned long long)sorted[i].second.cycles, (unsigned long long)sorted[i].second.count,
+        (unsigned long long)sorted[i].second.icacheStall, (unsigned long long)sorted[i].second.dcacheStall);
       s += buf;
     }
     s += "]";

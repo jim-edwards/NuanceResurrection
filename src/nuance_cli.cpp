@@ -182,7 +182,7 @@ static void Usage()
     "                      the report gets a \"perf\" object\n"
     "  --perf-mark ADDR    note the counts each time the MPE reaches this (hex) address\n"
     "  --perf-option N=V   a cycle model option (mpe, icache, dcache, main_latency, ...)\n"
-    "  --perf-profile      add the cycles spent at each packet address to the report\n"
+    "  --perf-profile      add the cycles, packets and cache stalls of each packet address to the report\n"
     "  --bios-dir DIR      where bios.cof, minibios.cof, minibiosX.cof and nuance.cfg are,\n"
     "                      default: next to this executable\n"
     "exit codes: 0 ran all frames, 2 load failed, 3 all MPEs halted, 4 breakpoint, 5 timeout, 6 bad script\n");

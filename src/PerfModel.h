@@ -108,12 +108,12 @@ private:
 
   // The packet in flight between BeforePacket and AfterPacket
   uint32 packetPc = 0;
-  uint32 packetCycles = 0;
+  uint32 packetCycles = 0, packetIStall = 0, packetDStall = 0;
   bool packetHasNopBranch = false;
   bool packetSkipping = false;
   bool packetInIsr = false;
 
-  struct ProfileEntry { uint64 cycles, count; };
+  struct ProfileEntry { uint64 cycles, count, icacheStall, dcacheStall; };
   std::unordered_map<uint32, ProfileEntry> pcProfile;
 };
 
