@@ -2,21 +2,50 @@ name = "The Next Tetris"
 file = "roms/the next tetris - toshiba sampler (11-1-2000) (usa).bin"
 kind = "commercial"
 description = "Only available with Toshiba players: bundled with the SD-2300, or by mail for sending its registration card back. A NUON and DVD-Video disc, with demos of Merlin Racing and Tempest 3000 and NUON videos too. Its volume label is Toshiba Sampler 11-1-2000, the name it also goes by."
-known_issue = "Black screen for 60 s; GameCompatibility.txt lists it as playable"
+# A NUON-enhanced DVD: the player's firmware plays its NUON intro and videos, and starts the NUON programs
+# from its menus (as a program on its own, it shows a black screen). The script goes to the Main Menu with
+# MENU and ENTER, then The Next Tetris. Neither controller nor remote reaches the game: it shows its menu
+# and then plays its demo games
+player_rom = true
+options = ["--cycles-per-us", "54"]
+timeout = 3600
+bench = false
+script = """
+900 remote MENU     # Clips Menu
+1500 remote ENTER   # Main Menu
+1800 remote DOWN
+1860 remote DOWN
+1920 remote DOWN    # The Next Tetris
+2000 remote ENTER
+"""
 
 [[shot]]
 name = "boot"
 frame = 600
-not_black = false
+
+[[shot]]
+name = "disc-menu"
+frame = 1800
 
 [[shot]]
 name = "title"
-frame = 1800
+frame = 2600
+milestone = "title"
+
+# one of its demo games
+[[shot]]
+name = "demo"
+frame = 3000
 
 [[report]]
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable, very distorted music/speech."
+
+[[report]]
+by = "Test harness"
+version = "master 9fed8b2 with the N501 firmware ROM"
+text = "Plays through the DVD player firmware: NUON intro, videos, its menus, and The Next Tetris's menu and demo games. No controller or remote input reaches the game, so it can't be played yet."
 
 # Releases, with the known images or files of each and their hashes
 

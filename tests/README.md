@@ -129,7 +129,8 @@ pictures, then narrow the frames down: see `--video` and `--wav` in `nuance-cli 
 
 The NUON-enhanced DVD movies (`kind = "movie"`) play with a DVD player's firmware ROM, as in
 `docs/dvd-player.md`: `--player-rom` (or `NUANCE_PLAYER_ROM`) names it, and without one the movies
-are listed as missing. Their scripts work the disc with the player's remote, `<frame> remote <key>`
+are listed as missing. So are discs of other kinds with `player_rom = true`, which only play as a
+NUON-enhanced DVD (the Interactive Sampler). Their scripts work the disc with the player's remote, `<frame> remote <key>`
 (ENTER, RETURN, UP, DOWN, MENU, ZOOM...), and each `[[feature]]` is a stretch of what the script
 brings up, recorded and compared like a demo loop:
 

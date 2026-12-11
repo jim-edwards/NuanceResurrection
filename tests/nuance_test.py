@@ -260,6 +260,11 @@ def check_spec(path, spec):
         sys.exit(f"{path}: " + "; ".join(problems))
 
 
+def uses_player(spec):
+    """Movies, and discs that only play as a NUON-enhanced DVD (player_rom = true), run the player's firmware"""
+    return spec.get("kind") == "movie" or spec.get("player_rom", False)
+
+
 def window_frames(shot):
     """Frames at which a milestone shot is looked for, nearest to its own frame first. Emulation changes
     can move a game's screens by some frames without anything being wrong."""
@@ -294,7 +299,7 @@ def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout,
     if not game:
         res["status"], res["error"] = "missing", f"{spec['file']} not found under {games_dir}"
         return res
-    if spec.get("kind") == "movie" and not player_rom:
+    if uses_player(spec) and not player_rom:
         res["status"], res["error"] = "missing", "no DVD player firmware ROM (--player-rom or $NUANCE_PLAYER_ROM)"
         return res
     out.mkdir(parents=True, exist_ok=True)
@@ -311,7 +316,7 @@ def run_spec(spec, cli, games_dir, refs_dir, out_root, generate, every, timeout,
         f"{f} shot {shot_file(out, s, f).stem}\n" for s in shots for f in sorted(window_frames(s))))
     extra = ["--shot-every", str(every)] if every else []
     extra += spec.get("options", []) + list(cli_args)
-    if spec.get("kind") == "movie":
+    if uses_player(spec):
         extra += ["--player-rom", str(player_rom)]
     ff = None
     demos = spec_demos(spec) if with_demo else []

@@ -1,7 +1,46 @@
 name = "Interactive Sampler"
 kind = "sampler"
 description = "The Spring 2000 Interactive Sampler with the 'Spring 2000' text removed."
-# No disc image to test yet: add file = "..." and shots when there is one
+file = "samplers/Interactive Sampler (USA).iso"
+# A NUON-enhanced DVD: the player's firmware plays its NUON intro and videos, and starts the NUON programs
+# from its menus. Left alone it plays its videos for two minutes and then shows its Main Menu; the script
+# goes there with MENU and ENTER, then Games, Merlin Racing
+player_rom = true
+options = ["--cycles-per-us", "54"]
+timeout = 3600
+bench = false
+script = """
+900 remote MENU     # Clips Menu
+1500 remote ENTER   # Main Menu
+1800 remote DOWN    # Games
+1900 remote ENTER
+2000 remote DOWN    # Merlin Racing
+2100 remote ENTER
+"""
+
+[[shot]]
+name = "boot"
+frame = 600
+
+[[shot]]
+name = "menu"
+frame = 1700
+milestone = "title"
+
+[[shot]]
+name = "games"
+frame = 1980
+
+[[shot]]
+name = "merlin-title"
+frame = 2800
+
+# Merlin Racing's demo race
+[[shot]]
+name = "merlin-race"
+frame = 4400
+milestone = "in-game"
+match = 0.25
 
 # Releases, with the known images or files of each and their hashes
 

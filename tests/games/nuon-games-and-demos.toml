@@ -2,7 +2,29 @@ name = "NUON Games + Demos"
 kind = "sampler"
 description = "DragonShadow Industries and NUON-Dome's disc of homebrew games and SDK demos, sold from 2005 (Samsung DVD-N50x)."
 year = 2005
-# No disc image to test yet: add file = "..." and shots when there is one
+# The zip's NUONDEMO.mdf has raw 2448-byte sectors; samplers/NUON Games & Demos Disc.iso is its 2048-byte
+# user data. The disc boots the NUON Boot Loader; the script starts its first game, Atari 2600 Pac-Man
+file = "samplers/NUON Games & Demos Disc.iso"
+script = """
+1300 press A          # Atari 2600 PacMan
+1600 press START 20   # past its controls screen
+2000 press START 20   # and its title
+"""
+
+[[shot]]
+name = "boot"
+frame = 600
+
+[[shot]]
+name = "menu"
+frame = 1200
+milestone = "title"
+
+[[shot]]
+name = "game"
+frame = 2700
+milestone = "in-game"
+match = 0.25   # the ghosts move
 
 # Releases, with the known images or files of each and their hashes
 
