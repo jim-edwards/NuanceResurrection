@@ -199,6 +199,7 @@ set(NUANCE_SOURCES
     src/memory.cpp
     src/MemoryManager.cpp
     src/mpe.cpp
+    src/PerfModel.cpp
     src/MPEControlRegisters.cpp
     src/mpe_alloc.cpp
     src/nativecodecache.cpp

@@ -20,6 +20,7 @@
 #include "InstructionCache.h"
 #include "InstructionDependencies.h"
 #include "mpe.h"
+#include "PerfModel.h"
 #include "NativeCodeCache.h"
 #include "NuonEnvironment.h"
 #include "NuonMemoryMap.h"
@@ -2394,7 +2395,12 @@ bool MPE::FetchDecodeExecute()
 #ifdef USE_A64_JIT
         a64DebugBlockRunning = 2; // interpreting, for the time split in the NUANCE_PERF report
 #endif
+        PerfModel * const perf = (g_perfModel && g_perfModel->mpeIndex == mpeIndex) ? g_perfModel : nullptr;
+        if(perf)
+          perf->BeforePacket(*this, *pInstructionCacheEntry);
         ExecuteNuances(*pInstructionCacheEntry);
+        if(perf)
+          perf->AfterPacket(*this);
 #ifdef USE_A64_JIT
         a64DebugBlockRunning = 0;
 #endif
@@ -2407,6 +2413,8 @@ bool MPE::FetchDecodeExecute()
         a64EndReason = A64END_BIOS;
         if(A64_COUNTING) a64DebugBlockRunning = A64STATE_HANDLER;
 #endif
+        if(g_perfModel && g_perfModel->mpeIndex == mpeIndex)
+          g_perfModel->OtherPacket(*this);
         BiosJumpTable[(pcexec >> 1) & 0xFF](*this);
 #ifdef USE_A64_JIT
         if(A64_COUNTING) a64DebugBlockRunning = A64STATE_DISPATCH;
@@ -2426,6 +2434,8 @@ bool MPE::FetchDecodeExecute()
         a64EndReason = A64END_PE;
         if(A64_COUNTING) a64DebugBlockRunning = A64STATE_HANDLER;
 #endif
+        if(g_perfModel && g_perfModel->mpeIndex == mpeIndex)
+          g_perfModel->OtherPacket(*this);
         CallPEHandler(*this, pcexec);
 #ifdef USE_A64_JIT
         if(A64_COUNTING) a64DebugBlockRunning = A64STATE_DISPATCH;

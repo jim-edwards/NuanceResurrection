@@ -36,6 +36,7 @@
 #include "mpe.h"
 #include "NuonEnvironment.h"
 #include "NuonMemoryMap.h"
+#include "PerfModel.h"
 #include "timer.h"
 #include "Utility.h"
 #include "video.h"
@@ -116,6 +117,10 @@ struct Options
   bool crt = false;
   bool regs = false;
   std::vector<std::string> dumpMem; // ADDR:LEN:FILE
+  bool perf = false;
+  bool perfProfile = false;
+  std::vector<uint32> perfMarks;
+  std::vector<std::string> perfOptions;
 };
 
 struct ScriptEvent
@@ -173,6 +178,11 @@ static void Usage()
     "  --regs              include the MPE registers in the report\n"
     "  --dump-mem A:L:FILE write L bytes from (hex) address A to FILE at the end\n"
     "  --kprintf FILE      kprintf output goes there, default stderr\n"
+    "  --perf              count MPE3's cycles with the cycle model (PerfModel.h), interpreter only;\n"
+    "                      the report gets a \"perf\" object\n"
+    "  --perf-mark ADDR    note the counts each time the MPE reaches this (hex) address\n"
+    "  --perf-option N=V   a cycle model option (mpe, icache, dcache, main_latency, ...)\n"
+    "  --perf-profile      add the cycles spent at each packet address to the report\n"
     "  --bios-dir DIR      where bios.cof, minibios.cof, minibiosX.cof and nuance.cfg are,\n"
     "                      default: next to this executable\n"
     "exit codes: 0 ran all frames, 2 load failed, 3 all MPEs halted, 4 breakpoint, 5 timeout, 6 bad script\n");
@@ -202,6 +212,10 @@ static bool ParseArgs(int argc, char *argv[], Options &opt)
     else if (a == "--regs") opt.regs = true;
     else if (a == "--dump-mem") { if (!(v = next("ADDR:LEN:FILE"))) return false; opt.dumpMem.push_back(v); }
     else if (a == "--kprintf") { if (!(v = next("a file"))) return false; opt.kprintfFile = v; }
+    else if (a == "--perf") opt.perf = true;
+    else if (a == "--perf-mark") { if (!(v = next("an address"))) return false; opt.perf = true; opt.perfMarks.push_back((uint32)strtoul(v, nullptr, 16)); }
+    else if (a == "--perf-option") { if (!(v = next("name=value"))) return false; opt.perf = true; opt.perfOptions.push_back(v); }
+    else if (a == "--perf-profile") { opt.perf = true; opt.perfProfile = true; }
     else if (a == "--bios-dir") { if (!(v = next("a directory"))) return false; opt.biosDir = v; }
     else if (a == "-h" || a == "--help") return false;
     else if (!a.empty() && a[0] == '-') { fprintf(stderr, "unknown option %s\n", a.c_str()); return false; }
@@ -493,7 +507,25 @@ int main(int argc, char *argv[])
     fprintf(stderr, "no offscreen GL: running without screenshots\n");
 
   nuonEnv.Init();
-  nuonEnv.compilerOptions.bAllowCompile = opt.jit && nuonEnv.compilerOptions.bAllowCompile;
+  // The cycle model sees interpreted packets only
+  nuonEnv.compilerOptions.bAllowCompile = opt.jit && !opt.perf && nuonEnv.compilerOptions.bAllowCompile;
+  PerfModel perfModel;
+  if (opt.perf)
+  {
+    for (const auto &o : opt.perfOptions)
+    {
+      const std::string err = perfModel.SetOption(o);
+      if (!err.empty())
+      {
+        fprintf(stderr, "--perf-option: %s\n", err.c_str());
+        return EXIT_USAGE;
+      }
+    }
+    for (const uint32 a : opt.perfMarks)
+      perfModel.AddMark(a);
+    perfModel.SetProfile(opt.perfProfile);
+    g_perfModel = &perfModel;
+  }
   nuonEnv.bUseCRTshader = opt.crt;
   FILE *kprintfOut = nullptr;
   if (!opt.kprintfFile.empty())
@@ -706,7 +738,11 @@ int main(int argc, char *argv[])
     }
     report += "}";
   }
-  report += "]\n}\n";
+  report += "]";
+  if (opt.perf)
+    report += ",\n  \"perf\": " + perfModel.ReportJson();
+  report += "\n}\n";
+  g_perfModel = nullptr;
 
   FILE *reportOut = opt.reportFile.empty() ? stdout : fopen(opt.reportFile.c_str(), "w");
   if (reportOut)
