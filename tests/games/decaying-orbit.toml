@@ -1,7 +1,11 @@
 name = "Decaying Orbit"
 file = "extras/VM Labs - NUON (Digital)/Decaying Orbit (USA) (Unl).zip"
 kind = "homebrew"
-description = "Homebrew game."
+description = "DragonShadow Industries' homebrew space game."
+# Its logo stays until a button is pressed
+script = """
+700 press A 10
+"""
 developer = "DragonShadow Industries"
 
 [[shot]]
@@ -12,6 +16,7 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+milestone = "title"
 
 [[report]]
 by = "DemoCompatibility.txt in the repository"

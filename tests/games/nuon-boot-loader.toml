@@ -1,7 +1,7 @@
 name = "NUON Boot Loader"
 file = "extras/VM Labs - NUON (Digital)/NUON Boot Loader (USA) (Unl).zip"
 kind = "homebrew"
-description = "Homebrew boot loader."
+description = "Homebrew boot loader: a menu that starts the other programs on the disc (Chomp TE, 2D Balls, Life, Ray Trace/Fractal, Same Game, System Info, Version Info, VM Balls)."
 
 [[shot]]
 name = "boot"
@@ -11,6 +11,7 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+milestone = "title"
 
 # Releases, with the known images or files of each and their hashes
 
