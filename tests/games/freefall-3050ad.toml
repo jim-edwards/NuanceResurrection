@@ -1,8 +1,14 @@
 name = "Freefall 3050 A.D."
 file = "roms/freefall 3050 a.d. (usa, europe).bin"
 kind = "commercial"
-description = "Freefall 3050 A.D."
-known_issue = "Needs MPEG playback (GameCompatibility.txt)"
+description = "Skydiving shooter: fall through a city's skies and shoot down enemy flyers. TAKS, 2000."
+# It waits at its title screen and has no demo. Without a presentation engine image ([PresentationEngine])
+# it skips its intro and story clips; the script starts mission 1
+script = """
+1200 press START 10   # mission menu
+1500 press A 10       # Play Mission 1
+2200 press A 10       # past the SkyFall briefing
+"""
 
 [[shot]]
 name = "boot"
@@ -11,12 +17,32 @@ not_black = false
 
 [[shot]]
 name = "title"
-frame = 1800
+frame = 1100
+milestone = "title"
+
+[[shot]]
+name = "missions"
+frame = 1400
+
+[[shot]]
+name = "briefing"
+frame = 2000
+
+[[shot]]
+name = "mission-1"
+frame = 3400
+milestone = "in-game"
+match = 0.25   # the falling view moves
 
 [[report]]
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
 text = "Unplayable. Will require MPEG playback, and proper reloading of code, etc."
+
+[[report]]
+by = "Test harness"
+version = "master 9fed8b2"
+text = "Shows its title screen, and starts and plays mission 1. Its intro and story clips need a presentation engine image: with the N501 ROM as [PresentationEngine] it stays on Loading..., and with the pe file unpacked from that ROM the screen stays black."
 
 # Releases, with the known images or files of each and their hashes
 

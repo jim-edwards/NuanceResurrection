@@ -1,22 +1,50 @@
 name = "Iron Soldier 3"
 file = "roms/iron soldier 3 (usa).bin"
 kind = "commercial"
-description = "Mech combat game."
-known_issue = "Needs MPEG playback (GameCompatibility.txt)"
+description = "Mech combat game by Eclipse Software Design, whose logo opens its intro film."
+# Left alone it plays its intro film (MPEG, 7.5 minutes), shows its title menu and then plays two demo
+# missions, each after the title, with a Demo Mode briefing and a loading screen
+timeout = 5400
 
 [[shot]]
 name = "boot"
 frame = 600
-not_black = false
+
+[[shot]]
+name = "film"
+frame = 4800
 
 [[shot]]
 name = "title"
-frame = 1800
+frame = 30000
+milestone = "title"
+match = 0.25   # the title menu's backgrounds change
+
+[[demo]]
+name = "intro film"
+start = 300
+end = 27610
+intro = true
+
+[[demo]]
+name = "city mission"
+start = 33033
+end = 43429
+
+[[demo]]
+name = "snow mission"
+start = 48607
+end = 61545
 
 [[report]]
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
 text = "Unplayable. Will require MPEG playback, and proper reloading of code, etc."
+
+[[report]]
+by = "Test harness"
+version = "master 9fed8b2"
+text = "Plays its intro film, shows its title menu, and plays both demo missions."
 
 # Releases, with the known images or files of each and their hashes
 
