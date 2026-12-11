@@ -1,7 +1,7 @@
 name = "Ambient Monsters"
 file = "extras/VM Labs - NUON (Digital)/Ambient Monsters (Unknown) (Unl).zip"
 kind = "homebrew"
-description = "Homebrew demo."
+description = "Homebrew demo: 3D monsters in an underwater scene."
 
 [[shot]]
 name = "boot"
@@ -18,6 +18,11 @@ match = 0.25   # the monsters move
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Hangs."
+
+[[report]]
+by = "Test harness"
+version = "master 9fed8b2"
+text = "Shows its underwater scene with the monsters."
 
 # Releases, with the known images or files of each and their hashes
 

@@ -13,6 +13,11 @@ name = "title"
 frame = 1800
 milestone = "title"
 
+[[report]]
+by = "Test harness"
+version = "master 9fed8b2"
+text = "Shows its track list."
+
 # Releases, with the known images or files of each and their hashes
 
 [[release]]

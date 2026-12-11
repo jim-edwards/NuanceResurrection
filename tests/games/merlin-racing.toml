@@ -1,7 +1,7 @@
 name = "Merlin Racing"
 file = "roms/merlin racing (usa, europe) (Track 01).bin"
 kind = "commercial"
-description = "Racing game."
+description = "Kart racing game by Miracle Designs."
 
 [[shot]]
 name = "boot"
@@ -36,6 +36,11 @@ end = 17165
 by = "GameCompatibility.txt in the repository"
 version = "an older version"
 text = "Playable, BUT some screen corruption when watching the Adventure intro, and minor gfx glitches during the race. Also some sporadic hangs or crashes (regression??)."
+
+[[report]]
+by = "Test harness"
+version = "master 9fed8b2"
+text = "Its three attract races play through; the freeze in the third one is gone since the BIOS runs the comm handlers on an interrupt stack (#121)."
 
 # Releases, with the known images or files of each and their hashes
 

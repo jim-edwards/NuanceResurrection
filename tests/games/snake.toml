@@ -1,7 +1,7 @@
 name = "Snake"
 file = "extras/VM Labs - NUON (Digital)/Snake (USA) (Unl).zip"
 kind = "homebrew"
-description = "Homebrew Snake."
+description = "Homebrew Snake, by BeefMan."
 
 [[shot]]
 name = "boot"
@@ -17,6 +17,11 @@ milestone = "title"
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Hangs."
+
+[[report]]
+by = "Test harness"
+version = "master 9fed8b2"
+text = "Shows its title screen."
 
 # Releases, with the known images or files of each and their hashes
 

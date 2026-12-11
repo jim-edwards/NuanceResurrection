@@ -1,7 +1,7 @@
 name = "Bomb"
 file = "extras/VM Labs - NUON (Digital)/Bomb (Unknown) (Unl).zip"
 kind = "homebrew"
-description = "Homebrew game."
+description = "Bomb!, a homebrew game by Andreas Binner."
 developer = "Andreas Binner"
 
 [[shot]]

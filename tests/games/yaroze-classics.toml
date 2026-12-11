@@ -1,7 +1,7 @@
 name = "Yaroze Classics"
 file = "extras/VM Labs - NUON (Digital)/Yaroze Classics (USA) (Unl).zip"
 kind = "homebrew"
-description = "Homebrew collection."
+description = "Net Yaroze games for NUON behind a menu, among them BreakDown by Chris Wallace."
 
 [[shot]]
 name = "boot"
@@ -17,6 +17,11 @@ milestone = "title"
 by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "\"Crashes\"."
+
+[[report]]
+by = "Test harness"
+version = "master 9fed8b2"
+text = "Shows its menu of Net Yaroze games."
 
 # Releases, with the known images or files of each and their hashes
 

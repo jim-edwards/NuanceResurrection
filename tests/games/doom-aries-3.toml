@@ -2,7 +2,7 @@ name = "Doom (Aries 3)"
 file = "extras/VM Labs - NUON (Digital)/Doom (Unknown) (Aries 3) (Unl).zip"
 kind = "homebrew"
 description = "Doom for NUON, the Aries 3 version."
-known_issue = "Stays on 'running doom...' for 60 s, though DemoCompatibility.txt says close to perfect"
+known_issue = "Stays on 'running doom...' (3 minutes tried), though DemoCompatibility.txt says close to perfect; the other Doom plays"
 
 [[shot]]
 name = "boot"

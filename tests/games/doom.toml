@@ -23,6 +23,11 @@ by = "DemoCompatibility.txt in the repository"
 version = "an older version"
 text = "Original: hangs."
 
+[[report]]
+by = "Test harness"
+version = "master 9fed8b2"
+text = "Shows its title screen and plays its first demo."
+
 # Releases, with the known images or files of each and their hashes
 
 [[release]]

@@ -12,6 +12,11 @@ not_black = false
 name = "title"
 frame = 1800
 
+[[report]]
+by = "Test harness"
+version = "master 9fed8b2"
+text = "Shows the Atari's blue screen for a moment, then REMOVE CARTRIDGE, and stays there."
+
 # Releases, with the known images or files of each and their hashes
 
 [[release]]
