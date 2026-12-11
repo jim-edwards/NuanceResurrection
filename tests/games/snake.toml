@@ -2,7 +2,6 @@ name = "Snake"
 file = "extras/VM Labs - NUON (Digital)/Snake (USA) (Unl).zip"
 kind = "homebrew"
 description = "Homebrew Snake."
-known_issue = "Hangs (DemoCompatibility.txt)"
 
 [[shot]]
 name = "boot"
@@ -12,6 +11,7 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+milestone = "title"
 
 [[report]]
 by = "DemoCompatibility.txt in the repository"

@@ -2,7 +2,6 @@ name = "Doom"
 file = "extras/VM Labs - NUON (Digital)/Doom (Unknown) (Unl).zip"
 kind = "homebrew"
 description = "Doom for NUON."
-known_issue = "Hangs (DemoCompatibility.txt)"
 
 [[shot]]
 name = "boot"
@@ -11,6 +10,12 @@ not_black = false
 
 [[shot]]
 name = "title"
+frame = 1440
+milestone = "title"
+
+# its first demo, which it plays from frame 1650 on
+[[shot]]
+name = "demo"
 frame = 1800
 
 [[report]]

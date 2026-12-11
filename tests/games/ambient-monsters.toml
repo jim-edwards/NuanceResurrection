@@ -2,7 +2,6 @@ name = "Ambient Monsters"
 file = "extras/VM Labs - NUON (Digital)/Ambient Monsters (Unknown) (Unl).zip"
 kind = "homebrew"
 description = "Homebrew demo."
-known_issue = "Hangs (DemoCompatibility.txt)"
 
 [[shot]]
 name = "boot"
@@ -12,6 +11,8 @@ not_black = false
 [[shot]]
 name = "title"
 frame = 1800
+milestone = "title"
+match = 0.25   # the monsters move
 
 [[report]]
 by = "DemoCompatibility.txt in the repository"
