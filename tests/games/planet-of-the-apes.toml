@@ -1,8 +1,64 @@
 name = "Planet of the Apes"
 kind = "movie"
-description = "20th Century Fox, the 2001 film."
+description = "20th Century Fox, the 2001 film: the film disc, also Disc 1 of the 2-Disc Special Edition."
 year = 2001
-# No disc image to test yet: add file = "..." and shots when there is one
+file = "movies/Planet Of The Apes D1.iso"
+options = ["--cycles-per-us", "54"]
+timeout = 3600
+bench = false
+# MENU once the rating card is gone; the NUON menu over the main menu; Chapter Selection, chapter 1;
+# DISPLAY and ZOOM over the film
+script = """
+2500 remote MENU
+3700 remote NUON
+4000 remote RETURN
+4300 remote DOWN
+4360 remote DOWN
+4480 remote ENTER
+5000 remote DOWN
+5300 remote DOWN
+5600 remote ENTER
+9000 remote DISPLAY
+9300 remote DISPLAY
+9500 remote ZOOM
+10100 remote ZOOM
+"""
+frames = 10200
+
+[[shot]]
+name = "warning"
+frame = 600
+
+[[shot]]
+name = "menu"
+frame = 3600
+milestone = "title"
+
+[[shot]]
+name = "chapters"
+frame = 5400
+
+[[shot]]
+name = "film"
+frame = 8400
+milestone = "in-game"
+
+[[feature]]
+name = "NUON menu"
+description = "the player's NUON menu over the main menu: Exit Enhanced Mode, and Available Applications (none)"
+start = 3700
+end = 4000
+
+[[feature]]
+name = "Film: DISPLAY and ZOOM"
+description = "the information panel and the zoom control over the opening credits"
+start = 9000
+end = 10150
+
+[[report]]
+by = "Test harness"
+version = "master 9fed8b2"
+text = "Plays the film, but its NUON features don't come up. Its NUON program starts (the NUON key brings up the player's NUON menu); NUON FEATURES in Special Features shows the disc's \"only available on NUON enhanced DVD players\" page, and the chapter list's preview doesn't follow the highlight. The program waits for menu pages 21 and 22 of the film's title set, which no command on this disc links to; a later pressing is said to fix a broken link to the NUON features, so this may be the disc rather than the emulator."
 
 # Releases, with the known images or files of each and their hashes
 
@@ -10,6 +66,7 @@ year = 2001
 name = "NUON-Enhanced 2-Disc Special Edition"
 publisher = "20th Century Fox"
 barcode = "0 24543 02896 3, 0 24543 02897 0, 0 24543 03173 4"
+notes = "Disc 2 has its own page, Planet of the Apes (Disc 2)."
 
 [[release.file]]
 name = "Planet of the Apes (USA, Canada) (En,Es) (Disc 1) (2-Disc Special Edition) (Nuon).iso"
@@ -19,15 +76,6 @@ md5 = "b8e8168e0e7addadbc88eca9fc274210"
 sha1 = "e8d3876cdb6338400709f4ee42f753debce52fcd"
 source = "Redump 96341"
 url = "https://redump.info/disc/96341"
-
-[[release.file]]
-name = "Planet of the Apes (USA) (En,Es) (Disc 2) (2-Disc Special Edition) (Nuon).iso"
-size = 8278697984
-crc32 = "9491c13d"
-md5 = "918e9140021d5d757d44a81a8eaab203"
-sha1 = "d1e8154f5473d3e8d2954527f9e78493e3de864d"
-source = "Redump 105566"
-url = "https://redump.info/disc/105566"
 
 [[release]]
 name = "Original, NUON-Enhanced"

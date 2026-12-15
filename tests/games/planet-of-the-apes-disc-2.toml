@@ -1,0 +1,44 @@
+name = "Planet of the Apes (Disc 2)"
+kind = "movie"
+description = "20th Century Fox, the 2001 film: the 2-Disc Special Edition's second disc, The Making of the Apes and the other documentaries. Plain DVD-Video, with no NUON program."
+year = 2001
+file = "movies/Planet Of The Apes D2.iso"
+options = ["--cycles-per-us", "54"]
+timeout = 3600
+bench = false
+# ENTER on "Initialize Disc 2", then Simian Academy from The Making of the Apes
+script = """
+2000 remote ENTER
+2700 remote DOWN
+2800 remote ENTER
+"""
+
+[[shot]]
+name = "warning"
+frame = 600
+
+[[shot]]
+name = "menu"
+frame = 2640
+milestone = "title"
+
+[[shot]]
+name = "documentary"
+frame = 3600
+milestone = "in-game"
+
+# Releases, with the known images or files of each and their hashes
+
+[[release]]
+name = "NUON-Enhanced 2-Disc Special Edition"
+publisher = "20th Century Fox"
+barcode = "0 24543 02896 3, 0 24543 02897 0, 0 24543 03173 4"
+
+[[release.file]]
+name = "Planet of the Apes (USA) (En,Es) (Disc 2) (2-Disc Special Edition) (Nuon).iso"
+size = 8278697984
+crc32 = "9491c13d"
+md5 = "918e9140021d5d757d44a81a8eaab203"
+sha1 = "d1e8154f5473d3e8d2954527f9e78493e3de864d"
+source = "Redump 105566"
+url = "https://redump.info/disc/105566"

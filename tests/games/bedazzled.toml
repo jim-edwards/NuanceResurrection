@@ -1,7 +1,104 @@
 name = "Bedazzled"
 kind = "movie"
 description = "20th Century Fox, the 2000 film. The first NUON-enhanced DVD."
-# No disc image to test yet: add file = "..." and shots when there is one
+file = "movies/Bedazz.iso"
+options = ["--cycles-per-us", "54"]
+timeout = 3600
+bench = false
+# MENU skips the trailers; Rich (one of the four themed main menus); SPECIAL FEATURES, NUON-Enhanced
+# Features; a Viddie, a Gamma Zoom, Hyper Slides and Scene Selection; then the film from MENU, Rich,
+# Play Movie, with DISPLAY and the NUON menu
+script = """
+1700 remote MENU
+2700 remote ENTER
+3000 remote DOWN
+3060 remote DOWN
+3180 remote ENTER
+3600 remote DOWN
+3660 remote DOWN
+3720 remote DOWN
+3780 remote DOWN
+3840 remote DOWN
+3960 remote ENTER
+4500 remote ENTER
+4800 remote ENTER
+5700 remote RETURN
+6000 remote DOWN
+6120 remote ENTER
+7200 remote RETURN
+7500 remote DOWN
+7620 remote ENTER
+8100 remote RIGHT
+8500 remote RIGHT
+8900 remote RETURN
+9200 remote DOWN
+9320 remote ENTER
+9800 remote DOWN
+10200 remote DOWN
+10600 remote ENTER
+11400 remote MENU
+12300 remote ENTER
+12700 remote ENTER
+15000 remote DISPLAY
+15300 remote DISPLAY
+15500 remote NUON
+15900 remote RETURN
+"""
+frames = 16200
+
+[[shot]]
+name = "warning"
+frame = 600
+
+[[shot]]
+name = "menu"
+frame = 2640
+milestone = "title"
+
+[[shot]]
+name = "features"
+frame = 4200
+
+[[shot]]
+name = "film"
+frame = 14800
+milestone = "in-game"
+
+[[feature]]
+name = "NUON-Enhanced Features"
+description = "the program's own menu, a clip from the film playing in its window"
+start = 4020
+end = 4490
+
+[[feature]]
+name = "Viddie: Liz Hurley Fashion Show"
+description = "a short programme cut from the film, played in the Viddies window with captions"
+start = 4860
+end = 5690
+
+[[feature]]
+name = "Gamma Zoom: Liz Hurley, The Devil"
+description = "stills from the film, each zoomed into through the porthole"
+start = 6180
+end = 7190
+
+[[feature]]
+name = "Hyper Slides"
+description = "captioned production stills with a clip, stepped through with RIGHT"
+start = 7680
+end = 8890
+
+[[feature]]
+name = "Scene Selection"
+description = "the chapters, each previewed in the window with its caption as it is chosen"
+start = 9380
+end = 11390
+
+[[feature]]
+name = "Film: DISPLAY and NUON menu"
+description = "the information panel and the NUON menu over the film"
+start = 15000
+end = 15900
 
 # Releases, with the known images or files of each and their hashes
 
